@@ -2,3 +2,4 @@
 - [Commit per task](commit-per-task.md) — commit after each verified task; plan tasks first
 - [Verification scope](verification-scope.md) — per change: that feature's checks + full test; daily: execution.py sweep
 - [Korean everywhere, lean scope](korean-everywhere-lean-scope.md) — question dialogs in Korean too; keep demos small, agree on scope first
+- [Stay in own scope](stay-in-own-scope.md) — 훅이 다른 프로젝트 기록으로 막아도 건드리지 말고 내 작업만
