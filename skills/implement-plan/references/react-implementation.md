@@ -13,84 +13,22 @@ React 웹 태스크에서 해당하는 절을 적용한다. 패키지 버전, �
 
 - 서버 상태는 TanStack Query, 공유 클라이언트 상태는 Zustand, 폼 상태는 React Hook Form, 지역 UI 상태는 useState/useReducer, 공유 가능한 탐색 조건은 URL을 기본 소유자로 둔다. 같은 데이터를 여러 저장소에 복제해 동기화하는 설계를 피한다.
 - 같은 역할의 기존 라이브러리(SWR, Redux, Formik 등)가 있으면 그것을 따르고 같은 역할의 라이브러리를 하나 더 들이지 않는다. 해당 역할을 맡은 라이브러리가 없을 때만 세 라이브러리를 기본 선택으로 쓴다. 새 런타임 의존성은 계획에 태스크·검사로 들어 있거나 사용자가 확인한 경우에만 실제 패키지 매니저·lockfile과 호환 버전으로 추가하고 검증한다. 계획에 없으면 추가하지 말고 계획 수정(재검증·`sync`)이나 사용자 확인을 먼저 거친다. 해당 상태가 없는 태스크에 무의미한 store/query/form을 만들거나, 기존 기술 스택 전면 교체를 암묵적으로 진행하지 않는다. 큰 마이그레이션이 필요하면 영향과 범위를 명시한다.
-- props/state로 계산 가능한 값은 렌더 중 순수하게 파생한다. useEffect로 복사한 상태를 또 저장하지 않는다. 비싼 계산은 측정하거나 명확한 비용 근거가 있을 때 메모화하며 useMemo/useCallback을 정확성 보장 장치로 삼지 않는다.
+- props/state로 계산 가능한 값은 렌더 중 순수하게 파생한다. useEffect로 복사한 상태를 또 저장하지 않는다. 메모화 기준은 아래 "측정 기반 렌더링 성능 개선"을 따른다.
 - API DTO → 도메인 → 화면 모델의 변환은 경계의 순수 매퍼로 분리한다. null/빈값, enum 미지값, 날짜·시간대, 단위·정밀도·ID 규칙을 계약에 명시하고 검증한다. TypeScript 타입 단언으로 런타임 검증을 대신하거나 누락·오류를 정상 빈 데이터로 숨기지 않는다.
 - 불변 업데이트와 이전 상태 기반 갱신을 사용한다. 비동기 응답의 도착 순서가 사용자의 최신 의도를 덮지 않도록 요청 식별·취소·최신 응답 적용 조건을 정한다. Effect는 외부 시스템 동기화용이며 구독·타이머·요청의 정리와 Strict Mode 재실행에 안전해야 한다.
 
 ## 측정 기반 렌더링 성능 개선
 
+- 먼저 React Compiler 사용 여부(babel-plugin-react-compiler, Next.js `reactCompiler` 옵션 등)를 확인한다. 사용 중이면 컴파일러가 메모화를 자동으로 처리하므로 새 코드에 수동 `useMemo`·`useCallback`·`memo`를 기본으로 넣지 않고, 측정으로 필요가 확인된 예외에만 둔다. 기존 수동 메모화를 근거 없이 일괄 제거하지도 않는다.
 - 실제 사용 흐름과 대표 데이터로 변경 전 기준을 측정한다. React DevTools Profiler로 비싼 계산과 방지 가능한 자식 재렌더를 구분하고, 지역 상태의 위치·구독 범위·불필요한 Effect 연쇄를 먼저 살핀다. 네트워크 지연·서버 캐시·브라우저 레이아웃 병목은 React 메모화와 구분해 해당 계층에서 해결한다.
 - `useMemo`는 비용이 확인된 순수 계산 결과, `useCallback`은 메모화된 자식 등 실제 소비자가 참조 안정성을 활용하는 함수, `memo`는 동일 props에서 생략할 가치가 확인된 컴포넌트 렌더에 적용한다. 새 객체·배열·함수 props가 경계를 매번 깨는지 확인하고 필요한 경계만 안정화한다. `memo`도 자신의 state나 사용하는 Context 변경에 따른 렌더를 막지 않는다.
 - 의존성 배열에는 읽는 반응형 값을 빠짐없이 넣고 stale closure를 만들지 않는다. 계산 안에 부수 효과를 넣거나 캐시 유지에 동작의 정확성을 의존하지 않는다. 모든 함수·컴포넌트에 일괄 적용하지 않고, 캐시·비교·유지보수 비용보다 실익이 없으면 추가하지 않는다.
 - 같은 데이터·상호작용·기기·빌드 및 측정 조건으로 여러 번 비교한다. Profiler의 커밋별 렌더링 소요 시간(actualDuration 등) 또는 해당 사용자 상호작용의 지연 시간을 기록한다. 개발 모드/Strict Mode와 프로덕션·프로파일링 빌드 차이, 측정 자체의 비용을 구분하며 렌더 횟수 감소만으로 체감 개선을 주장하지 않는다.
-- 변경 후 동일 동작·최신 값 반영·오류 처리를 기존 태스크 검증으로 재확인하고 측정 조건과 전후 결과를 근거에 연결한다. 별도 중복 테스트 목록을 만들지 않는다. 측정하지 못했으면 최적화 가설/미검증으로 보고하고 성능 향상을 확정하지 않는다.
+- 변경 후 동일 동작·최신 값 반영·오류 처리를 기존 태스크 검증으로 재확인하고 측정 조건과 전후 결과를 근거에 연결한다. 별도 중복 테스트 목록을 만들지 않는다. 측정하지 못했으면 최적화 가설/미검증으로 보고하고 성능 향상을 확정하지 않는다. Profiler 내보내기·측정 기록처럼 작업 공간에 저장하는 파일은 필수 검사를 실행하기 전에 저장한다(SKILL.md 5장).
 
-### 예시: 검색 목록과 상세 선택의 렌더 경계
+### 예시: 검색 목록과 상세 선택
 
-아래는 측정으로 목록 계산/재렌더 비용이 확인된 경우의 예시다. 모든 목록에 기본 적용하는 템플릿이 아니다. `applicants`는 호출자가 불변 데이터로 전달한다.
-
-```tsx
-'use client';
-
-import { memo, useCallback, useMemo, useState } from 'react';
-
-type Applicant = { id: number; name: string };
-type ListProps = {
-  applicants: readonly Applicant[];
-  onSelect: (id: number) => void;
-};
-
-export const ApplicantList = memo(function ApplicantList({
-  applicants, onSelect,
-}: ListProps) {
-  return (
-    <ul aria-label="검색된 지원자">
-      {applicants.map((applicant) => (
-        <li key={applicant.id}>
-          <button type="button" onClick={() => onSelect(applicant.id)}>
-            {applicant.name}
-          </button>
-        </li>
-      ))}
-    </ul>
-  );
-});
-
-export function ApplicantSearch({
-  applicants,
-}: { applicants: readonly Applicant[] }) {
-  const [keyword, setKeyword] = useState('');
-  const [selectedId, setSelectedId] = useState<number | null>(null);
-  const filtered = useMemo(() => {
-    const query = keyword.trim().toLowerCase();
-    return applicants.filter((item) => item.name.toLowerCase().includes(query));
-  }, [applicants, keyword]);
-  // 안정적인 React setter만 사용하므로 빈 의존성 배열이 맞다.
-  const selectApplicant = useCallback((id: number) => setSelectedId(id), []);
-  const selected = selectedId === null
-    ? null
-    : applicants.find((item) => item.id === selectedId) ?? null;
-
-  return (
-    <section aria-label="지원자 검색">
-      <label>
-        이름 검색
-        <input value={keyword} onChange={(event) => setKeyword(event.target.value)} />
-      </label>
-      <ApplicantList applicants={filtered} onSelect={selectApplicant} />
-      <p role="status">
-        {selectedId === null
-          ? '지원자를 선택하세요.'
-          : selected === null ? '선택한 지원자가 없습니다.' : `선택: ${selected.name}`}
-      </p>
-    </section>
-  );
-}
-```
-
-- 검색어 또는 `applicants` 참조가 바뀌면 필터 계산과 목록 렌더가 다시 일어나는 것이 정상이다. 상세 선택만 바뀌고 `applicants` 참조가 유지되면 `filtered`와 `selectApplicant` props가 같아서 목록 렌더를 생략할 수 있다. 부모가 매번 새 배열을 만들거나 원본을 제자리 변경하지 않는지 확인한다. `selectedId === null`로 검사하므로 ID `0`도 유효하다.
-- 이 예시의 행 버튼 콜백은 목록 내부에 있어 부모→목록의 memo 경계를 깨지 않는다. 선택 표시를 행에도 추가한다면 선택 상태 역시 목록에 전달해야 하므로 필요한 재렌더를 막아서는 안 된다. 상태·props·Context를 콜백에서 새로 읽으면 의존성도 갱신한다.
-- 비교 기준은 같은 목록·검색·상세 선택 흐름에서 `memo`를 제거하고 필터/콜백을 직접 계산하는 버전이다. 위 기준대로 Profiler 렌더 시간이나 상호작용 지연을 전후 비교하고 동작이 같은지 확인한다. 이 예시를 추가한 것만으로 실제 앱의 성능 향상을 입증한 것은 아니다.
+측정으로 목록 재렌더 비용이 확인된 경우에만 적용한다. 검색어로 거른 목록을 `useMemo`로 만들고 `memo` 목록에 넘기면, 상세 선택만 바뀔 때 목록 렌더를 건너뛸 수 있다. state setter는 원래 참조가 안정적이므로 `useCallback`으로 감싸지 말고 `onSelect={setSelectedId}`처럼 그대로 넘긴다. 부모가 매번 새 배열을 만들거나 원본을 제자리 변경하면 경계가 깨진다. 선택 표시를 행에 추가하면 선택 상태도 목록에 전달해야 하므로 그 재렌더는 막지 않는다. `memo`를 뺀 버전과 같은 흐름으로 전후를 측정해 비교한다.
 
 ## 인터페이스 중심 계약과 조합
 
@@ -129,7 +67,7 @@ export function ApplicantSearch({
 - 마우스 연타·Enter·클릭+submit 시 쓰기 횟수, 실패 후 재시도, 멱등키 재전송, 동시 요청/응답 역전과 낙관적 롤백.
 - DTO 경계값·null·미지 enum·날짜 변환, 포트와 실제 어댑터 계약.
 - 폼 검증/서버 오류/dirty 유지/리셋, Zustand persist hydration, queryKey 변화·재조회·계정 전환 캐시 격리.
-- 사용자 상호작용·접근성·브라우저 콘솔과 실제 화면을 확인한다. 렌더 횟수나 memo 유무만으로 성능 개선을 주장하지 않고 필요한 경우 측정한다.
+- 사용자 상호작용·접근성·브라우저 콘솔과 실제 화면을 확인한다. 성능 개선 주장은 "측정 기반 렌더링 성능 개선"의 측정 기준을 따른다.
 
 ## 공식 문서 확인 지점
 
