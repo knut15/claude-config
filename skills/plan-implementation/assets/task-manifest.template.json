@@ -1,0 +1,47 @@
+{
+  "version": 3,
+  "prd": {
+    "path": "REPLACE_WITH_PRD_PATH_RELATIVE_TO_THIS_FILE",
+    "sha256": "REPLACE_WITH_ACTUAL_PRD_SHA256",
+    "id_prefixes": [
+      "REQ",
+      "AC"
+    ],
+    "out_of_scope": []
+  },
+  "requirements": [
+    {
+      "id": "REQ-001",
+      "acceptance_criteria": [
+        "AC-001"
+      ]
+    }
+  ],
+  "tasks": [
+    {
+      "id": "TASK-001",
+      "title": "Replace with a verifiable outcome",
+      "requirements": [
+        "REQ-001"
+      ],
+      "acceptance_criteria": [
+        "AC-001"
+      ],
+      "depends_on": [],
+      "completion_criteria": [
+        "Replace with observable task completion conditions"
+      ],
+      "verification": [
+        "Replace with actual checks, prerequisites and expected results"
+      ],
+      "checks": [
+        {
+          "label": "unit",
+          "command": "REPLACE_WITH_ACTUAL_TEST_COMMAND",
+          "require_output": "REPLACE_WITH_REGEX_FOR_TESTS_RUN"
+        }
+      ]
+    }
+  ],
+  "blockers": []
+}

@@ -1,0 +1,75 @@
+---
+name: product-workflow
+description: The single development workflow for application code - sizes the request, then runs PRD (full or short brief) → implementation plan with task breakdown → development → review, with Sentry error tracking and Clean Architecture/design checks built in. Use automatically, without being named, whenever the user asks to build, implement, add, or change a feature or make a non-trivial code change in an app repository, fix a bug larger than a small fix, set up Sentry, or resume such work. Korean triggers include 기능 구현, 기능 추가, 개발해줘, 만들어줘, PRD부터 개발과 리뷰까지, 전체 개발 워크플로우, 기획부터 구현 완료까지. A plan gate hook blocks source edits until a validated plan has a task in progress. Repair failed gates and revalidate before advancing. Do not expand a PRD-only, plan-only, or review-only request into development.
+---
+
+# PRD부터 구현·리뷰까지
+
+기존 스킬을 **write-prd → plan-implementation → implement-plan → review-implementation** 순서로 연결한다. 각 단계의 실제 산출물과 검증 근거를 다음 단계로 전달한다. 단계별 스킬을 복제하거나 새 개발 에이전트를 만들지 않는다. 앱 저장소의 기능 개발은 모두 이 흐름으로 들어온다.
+
+```
+요청 ─ 0. 규모 판단 ─┬─ 작은 수정(30줄·3파일 이하, 새 파일 없음) ── 바로 수정 → 관련 검사 → 보고
+                     └─ 기능·큰 수정 ─ 1. PRD(큰 기능: 전체 / 작은 기능: 짧은 brief)
+                                       → 2. 계획·태스크 분해(version 3 checks, 검증)
+                                       → 3. execution.py init → 태스크 in_progress → 구현 → checks 실행 → verified
+                                       → 4. 리뷰 → 결함은 3으로 되돌려 수정·재검증·재리뷰
+                                       → 5. check --final, 최종 보고
+Sentry 연결 요청 = 기능(위 흐름) · Sentry 이슈 조사 = 버그(규모에 따라 작은 수정 또는 위 흐름)
+```
+
+## 0. 진입과 규모 판단
+
+- **계획 강제 장치(plan gate)**: 앱 저장소에서 소스 파일 수정은 PreToolUse 훅(`~/.claude/hooks/plan_gate.py`)이 막는다. 통과 조건은 (a) 검증된 계획의 실행 기록에 `in_progress` 태스크가 있거나, (b) git 기준 미커밋 소스 변경이 이 수정 포함 30줄·3파일 이하이고 새 파일이 아닌 작은 수정이다. 문서·PRD·계획 파일은 언제나 수정할 수 있다. 차단되면 우회하지 말고(쉘 명령으로 소스 수정, 변경을 쪼개기, 커밋으로 계수 초기화 금지) 아래 흐름을 밟는다. 사용자만 `<저장소>/.claude/plan-gate.off`로 끌 수 있다.
+- **규모 판단**: 다음 중 하나라도 해당하면 큰 기능이다 — 사용자 흐름이 둘 이상의 화면·API에 걸침, 데이터 모델·스키마·마이그레이션 변경, 인증·결제·외부 서비스 연동(Sentry 연결 포함), 제품 정책이 불분명함, 태스크가 5개를 넘을 것으로 예상됨. 큰 기능은 write-prd 전체 절차로 PRD를 쓴다. 그 밖의 기능은 write-prd의 짧은 형식(문제·범위/비범위·REQ·AC·미결정만, `docs/prd/<feature>.md`)으로 brief를 쓴다. brief도 REQ/AC ID를 가져 계획 검증기가 대조한다.
+- **버그 수정**: 원인을 먼저 찾는다. 수정이 작은 수정 범위면 회귀 테스트와 함께 바로 고친다. 범위를 넘으면 버그 brief(재현 조건·기대 동작을 REQ/AC로)부터 시작한다. Sentry 이슈에서 시작한 버그는 sentry-observability의 조사 절차로 원인을 찾는다.
+- **에러 추적**: 저장소가 Sentry를 쓰면(`@sentry/*` 의존성) 새 기능의 예상하지 못한 실패는 `ErrorReporter` 포트로 보고하도록 계획에 넣고, 리뷰에서 개인정보가 보고 컨텍스트에 들어가지 않았는지 본다. Sentry 연결·조사 작업은 sentry-observability를 함께 적용한다.
+
+## 1. 범위와 재개 지점 확인
+
+- 사용자 요청, 대상 저장소 지침, 기존 문서·코드·diff·실행 기록을 확인한다. 이미 있는 PRD나 계획을 새로 덮어쓰지 않는다. 각 산출물의 최신성과 통과 근거를 확인해 처음으로 충족되지 않은 단계부터 이어간다.
+- 전체 흐름이 요청되었으면 범위 내 문서 작성, 계획, 구현, 테스트, 결함 수정과 재리뷰를 연속 수행한다. 하위 스킬의 “구현은 요청된 경우만”은 이 요청에서 충족된다. 이미 받은 결정을 단계마다 재승인받지 않는다. 사용자가 중단 지점·리뷰 전용·수정 금지를 지정하면 그 범위를 우선한다.
+- 대상 저장소나 핵심 제품 정책이 확인되지 않으면 필요한 정보만 질문하고 독립적으로 가능한 문서 작업을 진행한다. 작업 폴더를 임의의 제품 저장소로 간주하거나 중요한 요구사항을 만들어 구현하지 않는다.
+- 아래 설치 스킬을 해당 단계에서 실제로 읽는다. 기본 위치는 `~/.claude/skills/<이름>/SKILL.md`이며, 프로젝트에서 선택한 다른 설치 위치가 있으면 그 위치를 사용한다. 이름만 언급하고 호출·적용했다고 기록하지 않는다.
+- 아키텍처는 **clean-architecture**, UI는 **design-quality**를 구현과 리뷰에 함께 적용한다. 토큰·컴포넌트·디자인 계약은 프로젝트별로 결정한다. 하위 스킬이 언급한 선택 도구가 없으면 사용 가능한 동등한 검증 경로를 확인하고 한계를 기록한다. 필수 검증이 불가능하면 통과로 취급하지 않는다.
+
+## 2. 산출물과 통과 조건
+
+[단계별 검증과 재개 절차](references/stage-gates.md)를 읽고 현재 도구의 CLI를 사용한다. 기존 파일 경로를 우선하며, 새 작업의 기본 경로는 다음과 같다.
+
+| 단계 | 적용 스킬 | 전달 산출물 | 다음 단계로 가는 조건 |
+| --- | --- | --- | --- |
+| PRD | write-prd | `docs/prd/<feature>.md` | 범위·REQ/AC·실패 흐름 검토 완료, 진행할 범위의 차단 결정 해소 |
+| 계획 | plan-implementation | `docs/plans/<feature>.md`, `<feature>.tasks.json` | PRD 원문·해시·Markdown·커버리지·의존성 구조 검사와 의미 검토 통과 |
+| 개발 | implement-plan | 코드·테스트, `<feature>.execution.json`, `.execution.logs/`, `.execution.md` | 현재 코드의 필수 검사, 수용 기준 및 필요한 실제 UI 확인 통과 |
+| 리뷰 | review-implementation | `<feature>.review.md`, 수정 코드와 회귀 근거 | PRD→TASK→실제 동작→근거 대조, 확인된 범위 내 결함 해결, 재검증·재리뷰 완료 |
+
+- 계획은 설치된 version 3 명세를 사용하고, 태스크마다 실제 명령 검사를 `checks`에 적는다. 전체 계획을 실행 준비 상태로 표시하기 전에 `validate_plan.py … --plan … --require-unblocked`가 통과해야 한다. 구조 검사만으로 요구사항 의미가 충족됐다고 판단하지 않는다.
+- 실행 상태·명령 근거는 기존 `execution.py`로 관리하고 JSON을 손으로 작성·수정하지 않는다. 필수 명령 검사는 계획의 `tasks[].checks`가 정하고 실행 도구는 그 명령만 실행한다. 라벨→REQ/AC 대응을 기록한다. 계획에 없는 검사, 잘못된 대상의 성공 명령, 수동 확인을 대체하는 출력 문장은 근거가 아니다.
+- 사람이 읽는 연결 상태는 [워크플로우 기록 양식](assets/workflow-log-template.md)을 사용해 계획 옆 `<feature>.workflow.md`에 남긴다. 이 문서는 기준 문서·실행 기록·리뷰의 링크와 현재 단계만 연결한다. 별도의 작업 상태 데이터베이스를 만들거나 체크 표시를 통과 근거로 사용하지 않는다.
+- 구현 중 새 계획/PRD 변경이 필요하면 해당 문서를 먼저 수정·재검토하고 계획 검증, 실행 기록 `sync`, 필수 검사 대응 검토를 수행한다. 해시만 갱신해서 이전 결과를 재사용하지 않는다.
+
+## 3. 실패 시 돌아갈 단계
+
+| 실패 원인 | 돌아갈 단계와 처리 |
+| --- | --- |
+| PRD 누락·모순·중요 정책 미정 | write-prd에서 수정·재검토. 사용자 결정이 필요한 범위와 후속 작업은 차단 |
+| PRD와 계획 불일치·누락·잘못된 의존성/검증 명령 | plan-implementation에서 근거에 맞게 수정·재검증 후 실행 기록 동기화 |
+| 테스트·lint·타입·아키텍처·디자인·빌드 실패 | implement-plan에서 원인 수정 → 실패 검사 재실행 → 영향 회귀 및 필수 검사 재실행 |
+| 리뷰에서 기능 누락·버그·약한 검증 확인 | 해당 TASK를 needs_fix로 기록 → 구현/회귀 검사 보강 → 검증 → review-implementation으로 재리뷰 |
+| 필수 도구·환경·권한·외부 결정 부재 | 영향받는 TASK와 REQ/AC를 blocked/unverified로 기록하고 필요한 행동을 보고 |
+
+- 수정 없이 같은 검사를 반복해 우연히 통과시키지 않는다. skip/only, 규칙 해제, assertion 약화, 무조건적 snapshot 교체, 요구사항 삭제로 실패를 숨기지 않는다.
+- 실패 후 수정이 있었으면 이전 통과 근거의 유효성을 다시 판단한다. 실행 도구는 작업 공간 전체 해시를 사용하므로 후속 코드 변경으로 앞선 태스크 근거도 낡을 수 있다. 안정된 최종 코드에서 필요한 필수 검사를 다시 실행하고 선행 순서로 verified 처리한다.
+- 테스트 0개, 미종료 프로세스, 필수 사례의 skip/flaky, 미확인 화면, 실행할 수 없는 검사는 완료가 아니다. 자동 검사 외의 의미 검토·실제 화면 확인을 생략하지 않는다.
+- 외부 요인 없이는 진전할 수 없으면 근거와 다음 행동을 남기고 그 분기를 멈춘다. 가능한 독립 작업은 계속한다. blocked가 남은 전체 흐름을 완료라고 보고하지 않는다.
+
+## 4. 최종 판정과 전달
+
+1. 리뷰 수정까지 끝난 코드 상태에서 계획 검증과 `execution.py check <기록> --final`을 통과시킨다. 전체 흐름에서는 `--scope`로 미완료 태스크를 숨기지 않는다. 사용자 지정 부분 범위라면 그 범위와 남은 태스크를 명시한다.
+2. 모든 범위 내 REQ/AC가 실제 도달 가능한 코드와 현재 검증에 연결됐는지, 필수 수동 확인이 끝났는지, 확인된 결함이 해결·재리뷰됐는지 확인한다. 실행 JSON의 성공은 이 내용 검토를 대신하지 않는다.
+3. 최종 검사 후 제품 코드·테스트·설정·기준 문서가 바뀌면 필요한 단계로 돌아가 다시 검증한다. 실행 JSON·검사 로그와 제외된 사람용 요약 갱신만으로 불필요한 반복을 만들지 않는다.
+4. 최종 답변에 완료 범위, 산출물, 실제 주요 검증과 남은 제한을 짧게 전달한다. 중단/차단이면 현재 단계와 정확한 재개 지점을 남긴다.
+
+**재검증 범위와 커밋**: 기능 하나를 바꾸면 그 기능 기록의 필수 검사와 전체 테스트 한 번만 실행하고, 태스크가 verified가 되면 그 태스크의 파일만 커밋한다(메시지에 기능 이름과 TASK ID). 다른 끝난 기능 기록이 낡는 것은 하루 작업을 마칠 때 `execution.py sweep` 한 번으로 재검증하고 결과를 커밋한다. 보고에서는 sweep이 남아 있으면 그렇다고 적는다.
+
+Stop 훅은 보조 장치다. 현재 훅은 차단 횟수 제한 후 종료를 허용하며 모든 pending 태스크의 완료를 검사하지 않는다. 훅이 종료를 허용했다는 사실은 최종 통과가 아니다. 스킬 설치, 로컬 검증, 원격 CI, 운영 배포를 구분한다. 커밋·푸시·PR 게시·알림·배포는 해당 동작에 대한 기존 사용자 권한 범위에서만 수행한다.

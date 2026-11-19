@@ -1,0 +1,4 @@
+- [Report stalls proactively](report-stalls-proactively.md) — monitor background jobs, announce stalls/failures without being asked
+- [Commit per task](commit-per-task.md) — commit after each verified task; plan tasks first
+- [Verification scope](verification-scope.md) — per change: that feature's checks + full test; daily: execution.py sweep
+- [Korean everywhere, lean scope](korean-everywhere-lean-scope.md) — question dialogs in Korean too; keep demos small, agree on scope first

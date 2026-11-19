@@ -1,0 +1,136 @@
+{
+ "version": 3,
+ "prd": {
+  "path": "../prd.md",
+  "sha256": "88a6371a2ae66820cd3f2dec4572e0dde95c5e078e27faac766bc41eed960db4",
+  "id_prefixes": [
+   "REQ",
+   "AC"
+  ],
+  "out_of_scope": [
+   "REQ-004"
+  ]
+ },
+ "requirements": [
+  {
+   "id": "REQ-001",
+   "acceptance_criteria": [
+    "AC-001",
+    "AC-002"
+   ]
+  },
+  {
+   "id": "REQ-002",
+   "acceptance_criteria": [
+    "AC-003"
+   ]
+  },
+  {
+   "id": "REQ-003",
+   "acceptance_criteria": [
+    "AC-004"
+   ]
+  }
+ ],
+ "tasks": [
+  {
+   "id": "TASK-001",
+   "title": "태스크 TASK-001",
+   "requirements": [
+    "REQ-001"
+   ],
+   "acceptance_criteria": [
+    "AC-001",
+    "AC-002"
+   ],
+   "depends_on": [],
+   "completion_criteria": [
+    "상품을 담으면 수량 1로 추가"
+   ],
+   "verification": [
+    "python3 -m unittest tests.test_cart 통과"
+   ],
+   "checks": [
+    {
+     "label": "unit",
+     "command": "python3 -m unittest tests.test_cart",
+     "require_output": "Ran [1-9][0-9]* tests?"
+    },
+    {
+     "label": "lint",
+     "command": "python3 -m py_compile src/cart.py"
+    }
+   ]
+  },
+  {
+   "id": "TASK-002",
+   "title": "태스크 TASK-002",
+   "requirements": [
+    "REQ-002"
+   ],
+   "acceptance_criteria": [
+    "AC-003"
+   ],
+   "depends_on": [
+    "TASK-001"
+   ],
+   "completion_criteria": [
+    "수량 0이면 항목 제거"
+   ],
+   "verification": [
+    "python3 -m unittest tests.test_qty 통과"
+   ],
+   "checks": [
+    {
+     "label": "unit",
+     "command": "python3 -m unittest tests.test_qty",
+     "require_output": "Ran [1-9][0-9]* tests?"
+    }
+   ]
+  },
+  {
+   "id": "TASK-003",
+   "title": "태스크 TASK-003",
+   "requirements": [
+    "REQ-003"
+   ],
+   "acceptance_criteria": [
+    "AC-004"
+   ],
+   "depends_on": [
+    "TASK-001"
+   ],
+   "completion_criteria": [
+    "유효 쿠폰 적용 시 할인"
+   ],
+   "verification": [
+    "python3 -m unittest tests.test_coupon 통과"
+   ],
+   "checks": [
+    {
+     "label": "unit",
+     "command": "python3 -m unittest tests.test_coupon"
+    },
+    {
+     "label": "zero",
+     "command": "python3 tests/zero.py",
+     "require_output": "Ran [1-9]"
+    },
+    {
+     "label": "slow",
+     "command": "python3 tests/slow.py",
+     "timeout": 1
+    },
+    {
+     "label": "pipe",
+     "command": "python3 -m unittest tests.test_coupon 2>&1 | cat"
+    },
+    {
+     "label": "nocmd",
+     "command": "definitely-not-a-command --run"
+    }
+   ]
+  }
+ ],
+ "blockers": []
+}

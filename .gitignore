@@ -1,0 +1,19 @@
+# 기본은 모두 제외하고 설정만 백업한다
+/*
+!/.gitignore
+!/CLAUDE.md
+!/settings.json
+!/keybindings.json
+!/statusline.sh
+!/hooks/
+!/skills/
+/skills/synced/
+!/projects/
+/projects/*/*
+!/projects/*/memory/
+!/plugins/
+/plugins/*
+!/plugins/known_marketplaces.json
+__pycache__/
+*.pyc
+.DS_Store

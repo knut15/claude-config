@@ -1,0 +1,15 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "strict": true,
+    "noEmit": true,
+    "composite": false,
+    "incremental": false,
+    "lib": ["ES2022"],
+    "types": [],
+    "skipLibCheck": false
+  },
+  "files": [],
+  "include": ["src/domain/**/*", "src/application/**/*"],
+  "exclude": []
+}

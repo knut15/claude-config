@@ -1,0 +1,48 @@
+# 추적 명세와 구조 검증
+
+JSON 명세는 작업 간 연결과 구조를 검증하기 위한 자료다. Markdown의 기술적 설명과 함께 유지하며, 양쪽의 ID·의존성·완료 조건이 일치하는지 내용 검토에서 확인한다. 검증기는 제품 동작이나 설계의 적절성을 판단하지 않는다.
+
+## 필드
+
+- `version`: 3. 새 명세는 3으로 작성한다. 2는 `checks`가 없어 implement-plan이 태스크를 verified로 만들 수 없다는 경고가 붙고, 1은 PRD ID 대조도 하지 않는다.
+- `prd.path`: 이 JSON 파일 기준의 PRD 상대 경로 또는 실제 절대 경로.
+- `prd.sha256`: 실제 PRD 파일 바이트의 SHA-256. 문서가 바뀌면 의미 변경을 검토한 후 갱신한다.
+- `prd.id_prefixes`: PRD가 쓰는 ID 접두어. write-prd 양식은 `["REQ", "AC"]`다. 검증기는 PRD 원문에서 `<접두어>-<영숫자>` 형태의 ID를 모두 찾아 계획과 대조한다. PRD에 ID가 전혀 없을 때만 `[]`로 두며, 이때는 대조를 건너뛰고 경고가 붙는다.
+- `prd.out_of_scope`: PRD에 있지만 이번 계획에서 의도적으로 제외한 ID. 비범위·후속 후보 요구사항과 그 수용 기준, 변경 이력에만 남은 삭제된 ID를 적는다. 제외 이유는 Markdown 계획의 범위 항목에 적는다.
+- `requirements`: 이번 범위의 요구사항 목록. 각 항목은 `id`와 비어 있지 않은 `acceptance_criteria` ID 배열이다. ID는 기존 PRD 것을 유지하고, 없을 때만 원문 위치를 대응시킨 계획용 ID를 부여한다.
+- `tasks`: `id`, `title`, `requirements`, `acceptance_criteria`, `depends_on`, `completion_criteria`, `verification`을 갖는다. version 3은 `checks`도 갖는다. requirements, completion_criteria, verification, checks는 비어 있으면 안 된다.
+- `tasks[].checks` (version 3 필수): 그 태스크를 verified로 만들기 위해 반드시 통과해야 하는 명령 검사 목록이다. 각 항목은 `label`(소문자·숫자·`.`·`_`·`-`, 태스크 안에서 중복 불가)과 `command`(작업 공간 루트에서 `bash -o pipefail -c`로 실행할 실제 명령)를 갖고, 선택적으로 `cwd`(루트 기준 상대 경로, `..` 불가), `timeout`(1~86400초, 기본 1800), `require_output`(로그에 반드시 나와야 하는 정규식, 예: 테스트 실행 개수)을 둔다. 실패할 수 없는 명령(`true`, `echo …`, `exit 0` 등)과 실패를 숨기는 명령(`|| true`, `set +e`, `--passWithNoTests` 등)은 오류다. implement-plan의 execution.py는 이 목록만 실행·판정하므로, 검사를 줄이거나 바꾸려면 계획을 고치고 다시 검증한 뒤 sync해야 한다. 수동 화면 확인처럼 명령이 아닌 검증은 `verification`에 적는다.
+- 기반/조사 태스크는 기여하는 요구사항에 연결하고 `acceptance_criteria`를 빈 배열로 둘 수 있다. 그 작업 자체의 완료 기준과 검증은 반드시 기록한다. 제품의 AC는 다른 작업이나 통합 작업에 연결되어야 한다.
+- 여러 REQ가 하나의 AC를 공유할 수 있다. 해당 AC를 담당하는 작업은 그 AC의 REQ 중 하나 이상과 연결되어야 하며, 모든 범위 내 REQ는 각각 AC를 담당하는 작업으로 커버되어야 한다.
+- `blockers`: 없으면 빈 배열. 각 항목은 `id`, `question`, `tasks`(직접 차단하는 TASK ID 배열)다. 검증기는 후속 의존 작업까지 차단 영향을 계산한다. 비차단 질문은 Markdown의 미결정 항목에 적는다.
+
+알 수 없는 필드, 중복 ID·중복 배열 항목, 없는 참조, 누락된 REQ/AC 커버리지, 순환 의존성은 오류다.
+
+version 2 이상에서는 PRD 원문 대조도 오류로 처리한다.
+
+- PRD에 있지만 계획(`requirements`와 그 수용 기준)에도 `out_of_scope`에도 없는 ID.
+- 계획에 있지만 PRD에 없는 ID(접두어가 일치하는 경우).
+- `out_of_scope`에 있지만 PRD에 없거나, 계획에도 들어간 ID.
+
+제목·완료 조건·검증 항목·차단 질문이 양식 문구(`Replace with`, `REPLACE_WITH`), `TODO`·`TBD`·`FIXME`, `done`·`완료`·`테스트` 같은 무의미한 값이거나 너무 짧으면 오류다. 검증 항목에는 실제 명령·절차와 기대 결과를 적는다. 담당자·기한·실행 상태 등 추가 관리 정보는 기존 프로젝트 도구나 Markdown에 기록한다. 스키마를 임의 확장해 검증을 우회하지 않는다.
+
+## 실행
+
+Claude 개인 스킬의 기본 설치 위치에서 다음처럼 실행한다. 파일 경로에 공백이 있으면 따옴표로 감싼다.
+
+```sh
+python3 ~/.claude/skills/plan-implementation/scripts/validate_plan.py docs/plans/feature.tasks.json --plan docs/plans/feature.md
+python3 ~/.claude/skills/plan-implementation/scripts/validate_plan.py docs/plans/feature.tasks.json --plan docs/plans/feature.md --require-unblocked
+```
+
+`--plan`을 주면 Markdown 계획과 JSON을 대조한다. JSON의 모든 태스크가 `### TASK-001 — 이름` 형태의 제목으로 Markdown에 있어야 하고, Markdown의 TASK 제목은 모두 JSON에 있어야 한다. 각 태스크 섹션 본문에는 그 태스크의 REQ/AC ID와 선행 태스크 ID가 적혀 있어야 한다. 계획 Markdown이 있으면 항상 `--plan`과 함께 실행한다.
+
+스킬을 다른 위치에서 읽었다면 그 스킬 폴더의 scripts/validate_plan.py를 사용한다. Python 3 표준 라이브러리만 사용하며 파일을 수정하거나 검증 명령을 실행하지 않는다. `checks`의 명령이 실제로 존재하고 올바른 대상을 검사하는지는 저장소에서 직접 확인한다.
+
+- 종료 코드 0: 구조 검사 통과. `warnings`가 있으면 건너뛴 대조가 있다는 뜻이므로 보고에 적는다. 내용 검토·사용자 승인·실제 테스트 통과를 뜻하지 않는다.
+- 종료 코드 1: 파일/형식/해시/참조/그래프/커버리지/PRD 대조/Markdown 대조/빈 내용 오류.
+- 종료 코드 2: 구조는 유효하지만 `--require-unblocked` 모드에서 차단 작업이 존재함.
+
+기본 모드는 미결정을 가진 초안도 구조가 유효한지 확인한다. 출력의 `blocked_tasks`와 `currently_available_tasks`는 명세가 모두 미실행이라는 가정하의 정보다. 실행 중인 작업 상태를 자동 추적하지 않으며, 병렬 실행의 안전성을 보장하지 않는다.
+
+검증기 통과를 위해 원문의 요구사항이나 수용 기준을 JSON에서 빼지 않는다. 원문에 없는 ID를 만들어 의미 없는 커버리지를 채우지 않는다. PRD 파일 해시는 파일 변경을 감지할 뿐이고, ID 대조는 ID의 존재만 확인한다. 요구사항의 의미가 태스크에 충실하게 반영되었는지는 직접 검토해야 한다.
