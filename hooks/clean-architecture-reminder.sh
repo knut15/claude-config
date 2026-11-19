@@ -23,7 +23,14 @@ if [ -z "$found" ]; then
   [ -d "$start" ] || exit 0
   visible="$(ls -A "$start" 2>/dev/null | grep -v '^\.' | wc -l | tr -d ' ')"
   [ "$visible" -le 5 ] || exit 0
-  jq -n --arg d "$start" '{hookSpecificOutput: {hookEventName: "UserPromptSubmit", additionalContext: ("Possible new project folder (" + $d + ": no application manifest yet, almost empty). If the user asks to build or start an app or feature here, invoke product-workflow first: size it, write the PRD or short brief (write-prd) and a validated version 3 plan (plan-implementation) before scaffolding (create-* / init commands) or writing source; scaffolding is a planned task run under implement-plan. Apply clean-architecture to code and design-quality to screens. Ignore this for questions or unrelated tasks.")}}'
+  # A folder that holds other projects (e.g. ~/workspace) is not a new project.
+  for sub in "$start"/*/; do
+    for f in package.json pyproject.toml go.mod Cargo.toml pom.xml build.gradle build.gradle.kts Gemfile composer.json pubspec.yaml Package.swift; do
+      [ -f "$sub$f" ] && exit 0
+    done
+    [ -d "$sub.git" ] && exit 0
+  done
+  jq -n --arg d "$start" '{hookSpecificOutput: {hookEventName: "UserPromptSubmit", additionalContext: ("Possible new project folder (" + $d + ": no application manifest yet, almost empty). If the user asks to build or start an app or feature here, invoke product-workflow first: size it, write the PRD or short brief (write-prd) and a validated version 3 plan (plan-implementation) before scaffolding (create-* / init commands) or writing source; scaffolding is a planned task run under implement-plan, and that setup task also creates a short project CLAUDE.md (product-workflow section 1). Apply clean-architecture to code and design-quality to screens. Ignore this for questions or unrelated tasks.")}}'
   exit 0
 fi
 
