@@ -9,6 +9,7 @@
 !/skills/
 !/agents/
 !/evals/
+!/handoff/
 /evals/build/
 /evals/last-run*.json
 /skills/synced/
