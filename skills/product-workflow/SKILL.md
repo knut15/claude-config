@@ -36,6 +36,14 @@ Sentry 연결 요청 = 기능(위 흐름) · Sentry 이슈 조사 = 버그(규�
 - **프로젝트 도구 인터뷰 — TypeScript `any` (필수 질문)**: TypeScript를 쓰거나 쓸 예정인 저장소에서 프로젝트 `CLAUDE.md`의 `## 0`에 `typescript-any` 결정이 없으면, PRD 인터뷰에서 반드시 AskUserQuestion으로 묻는다. 건너뛰거나 기본값으로 대신 정하지 않는다. 선택지는 "차단 — any 사용 시 lint 오류(권장)"와 "허용"이다. 결정이 기록돼 있으면 다시 묻지 않는다.
   - **차단**: clean-architecture의 [any 차단 ESLint 설정](../clean-architecture/assets/eslint.no-any.mjs)을 루트에 두고 flat config에 펼쳐 넣는다. 앱 tsconfig에 `"strict": true`를 켠다. 그다음 `lint`를 실행해 오류가 실제로 나는지 확인한다. 이미 있는 any 위반은 숨기지 말고 정리 태스크로 계획에 넣는다. 그 태스크가 끝날 때까지 lint 실패는 실패로 보고한다. lint 검사가 태스크 `checks`에 들어 있는지도 확인한다.
   - **기록**: `typescript-any: 차단 — lint 오류(eslint.no-any.mjs), tsconfig strict` 또는 `typescript-any: 허용`을 프로젝트 `CLAUDE.md`의 `## 0`에 남긴다. 설정·`CLAUDE.md` 변경은 필수 검사 전에 커밋한다.
+- **프로젝트 도구 인터뷰 — CI**: 프로젝트 `CLAUDE.md`의 `## 0`에 `ci` 결정이 없으면 PRD 인터뷰에서 AskUserQuestion으로 묻는다. 선택지는 "GitHub Actions로 verify 실행(권장)"과 "설정 안 함"이다. GitHub 원격 저장소가 없으면 그 사실을 질문에 적는다. 결정이 기록돼 있으면 다시 묻지 않는다.
+  - **GitHub Actions**: [CI 설정 절차](references/ci.md)를 따른다. 순서는 이렇다.
+    1. `verify` 스크립트가 없으면 연결한다.
+    2. 로컬에서 실행해 결과를 확인한다.
+    3. [템플릿](assets/ci/github-verify.yml)을 `.github/workflows/verify.yml`로 복사한다.
+    4. 커밋한다.
+  - push, 원격 실행 확인, 브랜치 보호의 필수 check 지정은 외부 동작이라 따로 확인을 받는다. 원격 실행 결과를 보기 전에는 "CI 파일 작성"까지만 보고한다.
+  - **기록**: `ci: GitHub Actions — .github/workflows/verify.yml (pnpm verify)` 또는 `ci: 없음`을 남긴다. 필수 check로 지정했는지도 함께 적는다.
 - **프로젝트 `CLAUDE.md`**: 새 프로젝트를 세팅하는 태스크(뼈대 생성·검사 연결)에서 저장소 루트에 짧은 `CLAUDE.md`를 만든다. 그 프로젝트에만 해당하는 사실만 적는다 — 스택과 패키지 매니저, 실제 실행·검사 명령(lint·types·test·arch·build 등), `docs/` 안의 PRD·계획·아키텍처/디자인 계약 위치, 사용자가 정한 프로젝트 고유 규칙. 형식은 Andrej Karpathy 기준을 따른다: 맨 위 `## 0. 이 프로젝트의 규칙`에 위 사실을 적고, `---` 아래에 [multica-ai/andrej-karpathy-skills](https://github.com/multica-ai/andrej-karpathy-skills)의 `CLAUDE.md` 원문(커밋 `2c60614`, 고정 주소 `https://raw.githubusercontent.com/multica-ai/andrej-karpathy-skills/2c60614/CLAUDE.md`)을 출처 한 줄과 함께 그대로 붙인다. 원문은 번역·요약·수정하지 않고, 받아올 수 없으면 그 사실을 보고한다. 전역 `~/.claude/CLAUDE.md`와 스킬에 있는 워크플로우 규칙은 복사하지 않는다. 이미 `CLAUDE.md`나 `AGENTS.md`가 있으면 덮어쓰지 않고 빠졌거나 틀린 사실만 고친다. 명령·경로가 바뀌는 태스크에서 함께 갱신하되, 작업 공간 파일이므로 필수 검사를 실행하기 전에 고친다. 실제로 확인하지 않은 명령을 적지 않는다.
 - 아키텍처는 **clean-architecture**, UI는 **design-quality**를 구현과 리뷰에 함께 적용한다. 토큰·컴포넌트·디자인 계약은 프로젝트별로 결정한다. 하위 스킬이 언급한 선택 도구가 없으면 사용 가능한 동등한 검증 경로를 확인하고 한계를 기록한다. 필수 검증이 불가능하면 통과로 취급하지 않는다.
 
