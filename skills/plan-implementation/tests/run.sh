@@ -68,5 +68,15 @@ base; sed -i '' 's#- 관련: REQ-002 / AC-003#- 관련: REQ-002#' $MD; t "sectio
 base; sed -i '' '/### TASK-003/,$ s#- 선행: TASK-001#- 선행: 없음#' $MD; t "section omits dependency" 1 'TASK-003 section .* does not mention TASK-001'
 base; sed -i '' 's#- 관련: REQ-001, AC-001, AC-002#- 관련: REQ-001, AC-0010, AC-002#' $MD; t "AC-001 vs AC-0010 not confused" 1 'does not mention AC-001"'
 base; PLAN=docs/plans/nope.md; t "missing md file" 1 'Cannot read plan Markdown'; PLAN=$MD
+# touches / parallel_groups (team mode): TASK-002 and TASK-003 share depth 1 and no dependency path.
+base; t "no touches -> no parallel groups" 0 '"parallel_groups": \[\]'
+base; m 'd["tasks"][1]["touches"]=["src/cart/quantity.ts"]; d["tasks"][2]["touches"]=["src/coupon/**"]'; out=$(python3 $V $J --plan "$PLAN" | python3 -c 'import json,sys; print(json.load(sys.stdin)["parallel_groups"])'); if [ "$out" = "[['TASK-002', 'TASK-003']]" ]; then ok=$((ok+1)); r=OK; else bad=$((bad+1)); r=WRONG; echo "$out"; fi; printf '%-5s %-42s\n' $r "disjoint touches -> parallel group"
+base; m 'd["tasks"][1]["touches"]=["src/cart/"]; d["tasks"][2]["touches"]=["src/cart/coupon.ts"]'; t "overlapping touches -> not parallel" 0 '"parallel_groups": \[\]'
+base; m 'd["tasks"][1]["touches"]=["src/a.ts"]'; t "only one side declares touches" 0 '"parallel_groups": \[\]'
+base; m 'd["tasks"][0]["touches"]=["src/a.ts"]; d["tasks"][1]["touches"]=["src/b.ts"]'; t "dependent tasks never parallel" 0 '"parallel_groups": \[\]'
+base; m 'd["tasks"][1]["touches"]=[]'; t "empty touches" 1 'touches must not be empty'
+base; m 'd["tasks"][1]["touches"]=["../x"]'; t "touches escapes root" 1 'touches must be workspace-relative'
+base; m 'd["version"]=2; [t.pop("checks") for t in d["tasks"]]; d["tasks"][1]["touches"]=["src/a.ts"]'; t "touches needs v3" 1 'unknown fields: touches'
+base; m 'd["tasks"][1]["touches"]=["src/b.ts"]; d["tasks"][2]["touches"]=["src/c.ts"]; d["blockers"]=[{"id":"Q-1","question":"쿠폰 중복 적용 정책은?","tasks":["TASK-003"]}]'; t "blocked task not offered for parallel" 0 '"parallel_groups": \[\]'
 echo "== OK=$ok WRONG=$bad"
 [ "$bad" = 0 ]

@@ -7,6 +7,10 @@
 !/statusline.sh
 !/hooks/
 !/skills/
+!/agents/
+!/evals/
+/evals/build/
+/evals/last-run*.json
 /skills/synced/
 !/projects/
 /projects/*/*

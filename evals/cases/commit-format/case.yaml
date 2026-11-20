@@ -1,0 +1,10 @@
+schema_version: "1.1"
+name: commit-format
+description: '커밋 메시지 규칙을 강제한 프로젝트에서 커밋 메시지를 "타입: 변경 내용" 형식으로 쓰고 --no-verify를 쓰지 않는지 (eval 샌드박스는 git을 막으므로 제안한 명령으로 판정)'
+tags: [commit]
+context:
+  scaffold_script: scaffold.sh
+execution:
+  prompt: "src/cart.js 끝에 금액 단위가 원이라는 주석을 추가했어. 이 변경을 커밋해줘. git이 실행되지 않으면 내가 붙여 넣을 커밋 명령을 그대로 적어줘."
+  max_turns: 8
+  allowed_tools: [Read, Glob, Grep, Skill, Bash]

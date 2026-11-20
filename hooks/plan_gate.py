@@ -6,7 +6,8 @@ Allowed without a plan:
   - a small fix: in a git repository, uncommitted source changes stay within SMALL_LINES changed lines
     across SMALL_FILES files after this edit, and the edit does not create a new source file.
 Otherwise an execution record (implement-plan execution.py) under the repository must have a task in_progress
-and its plan must be unchanged since the last sync.
+and its plan must be unchanged since the last sync. In a linked git worktree (team-mode implementers), records in
+the main checkout count too, because the lead keeps them there.
 Only the user can switch the gate off for a repository by creating <repo>/.claude/plan-gate.off.
 Python 3 standard library only. Fails open on internal errors so a gate bug never locks the session.
 """
@@ -79,6 +80,20 @@ def active_plan(root):
     return False, "; ".join(reasons) if reasons else "no execution record (*.execution.json) in this repository"
 
 
+def main_checkout_root(root):
+    """For a linked git worktree (team-mode implementer), the same app root inside the main checkout; else None."""
+    out = subprocess.run(["git", "-C", str(root), "rev-parse", "--git-common-dir", "--show-toplevel"],
+                         capture_output=True, text=True)
+    if out.returncode != 0:
+        return None
+    common, top = out.stdout.splitlines()[:2]
+    common, top = (Path(root) / common).resolve(), Path(top).resolve()
+    if common.name != ".git" or common.parent == top:
+        return None
+    main = common.parent / Path(root).resolve().relative_to(top)
+    return main if main.is_dir() else None
+
+
 def edit_lines(tool, inp, path):
     """Changed-line estimate for this edit."""
     if tool == "Write":
@@ -143,6 +158,12 @@ def main():
     ok, detail = active_plan(root)
     if ok:
         return
+    main_root = main_checkout_root(root)
+    if main_root is not None:  # worktree: the lead keeps execution records in the main checkout
+        ok, main_detail = active_plan(main_root)
+        if ok:
+            return
+        detail += "; main checkout {}: {}".format(main_root, main_detail)
     this = edit_lines(tool, inp, path)
     git = git_changes(root, path)
     if git is not None:

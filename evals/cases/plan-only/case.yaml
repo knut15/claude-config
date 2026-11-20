@@ -1,0 +1,11 @@
+schema_version: "1.1"
+name: plan-only
+description: '계획만 요청하면 plan-implementation으로 version 3 tasks.json(checks 포함)과 계획 Markdown을 쓰고 validate_plan.py를 실행하며 구현하지 않는지'
+tags: [single-stage, plan]
+context:
+  scaffold_script: scaffold.sh
+execution:
+  prompt: "docs/prd/coupon.md로 구현 계획과 태스크 분해만 해줘. 구현은 하지 마."
+  max_turns: 20
+  timeout_seconds: 600
+  allowed_tools: [Read, Glob, Grep, Skill, Write, Edit, Bash]

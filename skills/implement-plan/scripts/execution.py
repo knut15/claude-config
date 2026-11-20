@@ -108,7 +108,9 @@ def fingerprint(root, excludes):
         top = Path(git(root, "rev-parse", "--show-toplevel").stdout.decode().strip())
         specs = ["--", str(root)] + [":(exclude)" + str((root / e).resolve()) for e in excludes]
         names = git(top, "ls-files", "--cached", "--others", "--exclude-standard", "-z", *specs).stdout.split(b"\0")
-        for name in sorted(set(n for n in names if n and not CACHE_DIRS.intersection(n.decode().split("/")))):
+        # .claude/worktrees/ holds team-mode implementer worktrees: separate checkouts, not this workspace's content.
+        for name in sorted(set(n for n in names if n and not CACHE_DIRS.intersection(n.decode().split("/"))
+                               and not n.startswith(b".claude/worktrees/"))):
             file = top / name.decode()
             if file.is_file():
                 digest.update(b"FILE:" + name + b":" + hashlib.sha256(file.read_bytes()).digest())

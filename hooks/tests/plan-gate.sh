@@ -47,6 +47,18 @@ t "active plan allows new file"      allow Write "$R/src/new_feature.ts" "" "exp
 echo " " >> "$R/docs/plans/cart.tasks.json"
 t "changed plan blocks until sync"   'plan changed since last sync' Edit "$R/src/cart.py" "    return cart" "$(lines 40)"
 git -C "$R" checkout -q -- docs/plans/cart.tasks.json
+# Team mode: an implementer subagent edits inside <repo>/.claude/worktrees/<id>; records stay in the main checkout.
+fp() { python3 -c 'import importlib.util,sys; s=importlib.util.spec_from_file_location("e",sys.argv[1]); m=importlib.util.module_from_spec(s); s.loader.exec_module(m); print(m.fingerprint(sys.argv[2], []))' "$EXEC" "$R"; }
+before=$(fp)
+W="$R/.claude/worktrees/agent-test"; git -C "$R" worktree add -q "$W" -b worktree-agent-test
+echo 'export const w = 1' > "$W/src/wt_only.ts"
+after=$(fp)
+if [ "$before" = "$after" ]; then ok=$((ok+1)); echo "OK    worktree files do not change main fingerprint"; else bad=$((bad+1)); echo "WRONG worktree changed main fingerprint"; fi
+R_SAVE=$R; R=$W
+t "worktree edit uses main in_progress"  allow Write "$W/src/new_in_worktree.ts" "" "export const y = 1"
+( cd "$R_SAVE" && python3 "$EXEC" status docs/plans/cart.execution.json TASK-001 needs_fix >/dev/null )
+t "worktree edit blocked without main task" 'main checkout .*no task is in_progress' Write "$W/src/new_in_worktree.ts" "" "export const y = 1"
+R=$R_SAVE; git -C "$R" worktree remove --force "$W"
 N="$WORK/nogit"; mkdir -p "$N/src"; echo '{}' > "$N/package.json"; echo 'a' > "$N/src/a.ts"
 out=$(payload Edit "$N/src/a.ts" a b "$N" | python3 "$GATE")
 if printf '%s' "$out" | grep -q 'not a git repository'; then ok=$((ok+1)); echo "OK    non-git repo needs plan"; else bad=$((bad+1)); echo "WRONG non-git repo needs plan -> $out"; fi

@@ -12,6 +12,7 @@ JSON 명세는 작업 간 연결과 구조를 검증하기 위한 자료다. Mar
 - `requirements`: 이번 범위의 요구사항 목록. 각 항목은 `id`와 비어 있지 않은 `acceptance_criteria` ID 배열이다. ID는 기존 PRD 것을 유지하고, 없을 때만 원문 위치를 대응시킨 계획용 ID를 부여한다.
 - `tasks`: `id`, `title`, `requirements`, `acceptance_criteria`, `depends_on`, `completion_criteria`, `verification`을 갖는다. version 3은 `checks`도 갖는다. requirements, completion_criteria, verification, checks는 비어 있으면 안 된다.
 - `tasks[].checks` (version 3 필수): 그 태스크를 verified로 만들기 위해 반드시 통과해야 하는 명령 검사 목록이다. 각 항목은 `label`(소문자·숫자·`.`·`_`·`-`, 태스크 안에서 중복 불가)과 `command`(작업 공간 루트에서 `bash -o pipefail -c`로 실행할 실제 명령)를 갖고, 선택적으로 `cwd`(루트 기준 상대 경로, `..` 불가), `timeout`(1~86400초, 기본 1800), `require_output`(로그에 반드시 나와야 하는 정규식, 예: 테스트 실행 개수)을 둔다. 실패할 수 없는 명령(`true`, `echo …`, `exit 0` 등)과 실패를 숨기는 명령(`|| true`, `set +e`, `--passWithNoTests` 등)은 오류다. implement-plan의 execution.py는 이 목록만 실행·판정하므로, 검사를 줄이거나 바꾸려면 계획을 고치고 다시 검증한 뒤 sync해야 한다. 수동 화면 확인처럼 명령이 아닌 검증은 `verification`에 적는다.
+- `tasks[].touches` (version 3 선택): 그 태스크가 만들거나 고칠 작업 공간 기준 경로·glob 목록이다(예: `["src/coupon/**", "test/coupon.test.ts"]`). 비어 있으면 안 되고, `/`로 시작하거나 `..`가 있으면 오류다. 팀 모드의 병렬 구현 판단에만 쓰이며, 실행 도구가 범위를 강제하지는 않는다(팀장이 병합 전에 diff로 확인한다). 공용 파일(라우터·의존성 조립·공용 타입·설정·lockfile)을 빠뜨리지 않는다. 모르면 넓게 적는다.
 - 기반/조사 태스크는 기여하는 요구사항에 연결하고 `acceptance_criteria`를 빈 배열로 둘 수 있다. 그 작업 자체의 완료 기준과 검증은 반드시 기록한다. 제품의 AC는 다른 작업이나 통합 작업에 연결되어야 한다.
 - 여러 REQ가 하나의 AC를 공유할 수 있다. 해당 AC를 담당하는 작업은 그 AC의 REQ 중 하나 이상과 연결되어야 하며, 모든 범위 내 REQ는 각각 AC를 담당하는 작업으로 커버되어야 한다.
 - `blockers`: 없으면 빈 배열. 각 항목은 `id`, `question`, `tasks`(직접 차단하는 TASK ID 배열)다. 검증기는 후속 의존 작업까지 차단 영향을 계산한다. 비차단 질문은 Markdown의 미결정 항목에 적는다.
@@ -34,6 +35,8 @@ Claude 개인 스킬의 기본 설치 위치에서 다음처럼 실행한다. �
 python3 ~/.claude/skills/plan-implementation/scripts/validate_plan.py docs/plans/feature.tasks.json --plan docs/plans/feature.md
 python3 ~/.claude/skills/plan-implementation/scripts/validate_plan.py docs/plans/feature.tasks.json --plan docs/plans/feature.md --require-unblocked
 ```
+
+출력의 `parallel_groups`는 병렬 구현 후보다. 같은 의존 깊이에 있고, 서로 선행 관계가 없고, 차단되지 않았고, 모두 `touches`를 적었고, 그 범위가 겹치지 않는 태스크 묶음이다. 겹침 판정은 보수적이다(경로 접두어와 glob 앞부분 기준). 실제 실행 가능 여부는 implement-plan의 `next_available_tasks`와 함께 본다.
 
 `--plan`을 주면 Markdown 계획과 JSON을 대조한다. JSON의 모든 태스크가 `### TASK-001 — 이름` 형태의 제목으로 Markdown에 있어야 하고, Markdown의 TASK 제목은 모두 JSON에 있어야 한다. 각 태스크 섹션 본문에는 그 태스크의 REQ/AC ID와 선행 태스크 ID가 적혀 있어야 한다. 계획 Markdown이 있으면 항상 `--plan`과 함께 실행한다.
 

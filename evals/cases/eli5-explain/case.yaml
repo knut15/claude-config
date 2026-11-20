@@ -1,0 +1,8 @@
+schema_version: "1.1"
+name: eli5-explain
+description: '"이게 무슨 뜻이야?"에 eli5 스킬을 쓰고 한 문장 요약 → 비유 → 세부 순서로 한국어로 설명하는지'
+tags: [aux]
+execution:
+  prompt: "의존성 역전 원칙이 무슨 뜻이야?"
+  max_turns: 4
+  allowed_tools: [Read, Skill]

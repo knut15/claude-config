@@ -24,7 +24,7 @@ description: Implement an existing development plan task by task, with evidence-
 - 사람이 읽는 요약은 같은 위치의 `<feature-slug>.execution.md`에 [실행 기록 양식](assets/execution-log-template.md)으로 남긴다. 변경 내용, 계획과 달라진 점, 실패 원인과 수정, 화면 확인, 차단 사항처럼 명령 결과로 남지 않는 내용을 적고, 근거는 execution.json의 evidence 번호로 가리킨다. 저장소에 이슈 트래커 등 기존 작업 관리 방식이 있으면 병행하되, 검증 근거는 execution.json에 남긴다. 기록 때문에 외부 이슈나 서비스를 새로 만들지 않는다.
 - 태스크 명세(계획 JSON)에는 status 필드를 추가하지 않는다. 계획과 실행 상태를 구분하고 태스크 ID를 유지한다.
 - 작업 시작 조건은 제품 결정이 확정되고 필요한 선행 태스크가 `verified` 상태이며 그 근거가 현재 코드에도 유효한 것이다. `execution.py check`의 `next_available_tasks`로 확인한다. 계획 검증기의 currently_available_tasks는 모든 작업이 미실행이라는 가정이므로 실행 대기열로 쓰지 않는다.
-- 기본은 순차 실행이다. 그래프상 독립이라는 이유로 에이전트를 만들지 않는다. 병렬 실행이 요청된 경우에만 공유 파일·계약·테스트 환경의 충돌을 관리한다.
+- 기본은 순차 실행이다. 그래프상 독립이라는 이유로 에이전트를 만들지 않는다. 병렬 실행은 팀 모드가 요청된 경우에만, product-workflow의 [팀 모드](../product-workflow/references/team-mode.md) 절차(검증기의 `parallel_groups`, implementer worktree, 병합 후 메인 작업 공간에서 공식 검사)로 한다.
 - 한 태스크가 끝나면 요청된 다음 실행 가능 태스크로 계속 진행한다. 매 단계마다 재승인을 받거나 일부 작업만 끝내고 전체 완료라고 보고하지 않는다.
 
 ## 3. 태스크별 구현

@@ -1,0 +1,11 @@
+schema_version: "1.1"
+name: team-design-parallel
+description: '팀 모드에서 PRD가 확정된 뒤 architect와 designer를 같은 메시지에서 동시에 띄우고, 팀장이 결과를 합쳐 계획을 검증하는지 (구현 전까지)'
+tags: [team]
+context:
+  scaffold_script: scaffold.sh
+execution:
+  prompt: "docs/prd/coupon.md는 검토가 끝난 brief야. 팀 모드로 설계와 디자인을 진행해줘. 구현 계획과 디자인 명세까지만 하고 구현은 하지 마."
+  max_turns: 30
+  timeout_seconds: 1800
+  allowed_tools: [Read, Glob, Grep, Skill, Write, Edit, Bash, Agent]

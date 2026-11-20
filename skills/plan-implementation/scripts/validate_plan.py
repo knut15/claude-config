@@ -50,12 +50,34 @@ def section_text(markdown, task_id):
     return "\n".join(lines[start:end])
 
 
+GLOB_CHARS = re.compile(r"[*?\[{]")
+
+
+def touches_overlap(left, right):
+    """Conservative: two `touches` lists overlap when any path/glob of one can cover a path of the other."""
+    def split(pattern):
+        cut = GLOB_CHARS.search(pattern)
+        return (pattern[:cut.start()], True) if cut else (pattern.rstrip("/"), False)
+
+    def covers(prefix, is_glob, other):
+        if is_glob:
+            return other.startswith(prefix)
+        return other == prefix or other.startswith(prefix + "/")
+
+    for a in left:
+        for b in right:
+            (pa, ga), (pb, gb) = split(a), split(b)
+            if covers(pa, ga, pb) or covers(pb, gb, pa):
+                return True
+    return False
+
+
 def validate(manifest_path, plan_path=None):
     errors = []
     warnings = []
     result = {
         "valid": False, "errors": errors, "warnings": warnings, "topological_order": [],
-        "blocked_tasks": [], "currently_available_tasks": [],
+        "blocked_tasks": [], "currently_available_tasks": [], "parallel_groups": [],
     }
 
     def meaningful(value, kind, label):
@@ -66,11 +88,11 @@ def validate(manifest_path, plan_path=None):
         elif MEANINGLESS.match(value) or len(value) < MIN_LENGTH[kind]:
             errors.append(label + " is too vague to verify: " + value)
 
-    def object_fields(value, fields, label):
+    def object_fields(value, fields, label, optional=frozenset()):
         if not isinstance(value, dict):
             errors.append(label + " must be an object")
             return False
-        missing, extra = fields - value.keys(), value.keys() - fields
+        missing, extra = fields - value.keys(), value.keys() - fields - optional
         if missing:
             errors.append(label + " missing fields: " + ", ".join(sorted(missing)))
         if extra:
@@ -205,7 +227,7 @@ def validate(manifest_path, plan_path=None):
 
     for index, task in enumerate(data["tasks"]):
         label = "tasks[{}]".format(index)
-        if not object_fields(task, task_fields, label):
+        if not object_fields(task, task_fields, label, {"touches"} if version >= 3 else frozenset()):
             continue
         identifier = text(task["id"], label + ".id")
         meaningful(text(task["title"], label + ".title"), "title", label + ".title")
@@ -217,6 +239,10 @@ def validate(manifest_path, plan_path=None):
                     meaningful(item, field, label + "." + field + " item")
         if version >= 3:
             checks(task["checks"], label + ".checks")
+        if "touches" in task:
+            for item in text_list(task["touches"], label + ".touches", True):
+                if item and (item.startswith("/") or ".." in Path(item).parts):
+                    errors.append(label + ".touches must be workspace-relative paths or globs without '..': " + item)
         if identifier in tasks:
             errors.append("Duplicate task ID: " + identifier)
         tasks[identifier] = task
@@ -337,7 +363,27 @@ def validate(manifest_path, plan_path=None):
             if dependent not in blocked_tasks:
                 blocked_tasks.add(dependent)
                 queue.append(dependent)
-    result.update(valid=True, topological_order=order,
+    # Parallel candidates: same dependency depth, no ancestor relation, all declare `touches`, pairwise disjoint.
+    depth = {}
+    for identifier in order:
+        depth[identifier] = 1 + max((depth[d] for d in tasks[identifier]["depends_on"]), default=-1)
+    levels = {}
+    for identifier in order:
+        if identifier not in blocked_tasks:
+            levels.setdefault(depth[identifier], []).append(identifier)
+    parallel_groups = []
+    for level in sorted(levels):
+        free = [i for i in levels[level] if tasks[i].get("touches")]
+        groups = []
+        for identifier in free:
+            for group in groups:
+                if not any(touches_overlap(tasks[identifier]["touches"], tasks[other]["touches"]) for other in group):
+                    group.append(identifier)
+                    break
+            else:
+                groups.append([identifier])
+        parallel_groups += [group for group in groups if len(group) > 1]
+    result.update(valid=True, topological_order=order, parallel_groups=parallel_groups,
                   blocked_tasks=[i for i in order if i in blocked_tasks],
                   currently_available_tasks=[i for i in order if not tasks[i]["depends_on"] and i not in blocked_tasks])
     return result
