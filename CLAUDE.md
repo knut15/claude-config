@@ -5,6 +5,7 @@
 - 모든 결과는 한국어로 답변한다. 최종 답변뿐 아니라 진행 중 메모, 생각 과정, 질문 창(AskUserQuestion), 명령·도구 실행 설명(description), 커밋 메시지 본문까지 사용자 화면에 보이는 모든 글을 한국어로 쓴다.
 - Lead with the result. Be concise and concrete. Explain meaningful tradeoffs and blockers.
 - During long tasks, share brief progress updates at meaningful milestones.
+- 어려운 개념·전문 용어·처음 나오는 도구 동작은 쉽게 풀어 설명한다. 사용자가 "이게 무슨 뜻이야?", "쉽게 설명해줘"처럼 물으면 `eli5` 스킬을 불러 따른다. 대상이 따로 없으면 기본 대상은 "개념을 처음 접하는 개발자"다(eli5 기본값인 5세 수준은 사용자가 원할 때만 쓴다). 순서는 한 문장 요약 → 익숙한 비유 하나 → 필요한 만큼의 세부 → 사용자에게 왜 중요한지다. 전문 용어는 처음 나올 때 바로 풀이한다. 쉽게 쓰더라도 사실을 틀리게 단순화하지 않고, 코드 식별자와 명령은 그대로 둔다.
 
 ## Completing work
 - Treat requests to implement, fix, or set up as instructions to do the work through verification.
