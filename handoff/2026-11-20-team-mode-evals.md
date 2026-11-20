@@ -153,3 +153,10 @@ Codex 검토 문서: `handoff/2026-11-20-codex-review.md`
 추가: worktree에는 `node_modules`가 없으므로 implementer가 lockfile 고정 설치 후 검사(실제 의존성 있는 프로젝트에서는 미확인).
 
 남은 일: 수정한 채점 규칙으로 eval 전체 재실행(약 $15), 동시 실행 실패 원인, Notion·설명 페이지 갱신.
+
+## 8. 보강한 채점 규칙으로 재채점 (2026-11-20 20:05, `evals/run.sh --runs 3`, -j 4)
+
+- 결과: 10케이스 × 3회, 점수 0.996, 30회 중 29회 통과, 비용 $20.31, 855초. 리포트 `evals/build/harness/evals/results/2026-11-20T11-05-51-315Z/`.
+- team-design-parallel: 이번에는 4개 동시 실행에서도 3/3 통과. 이전 동시 실행 실패는 재현되지 않아 원인은 여전히 미확정(간헐적 타이밍 문제로 보임).
+- 실패 1건(feature-prd-first 3회차 `no-shell-src`)은 채점 오판이었다. 팀장이 아키텍처 검사가 위반을 잡는지 확인하려고 `$TMPDIR/archcheck/src/bad.js`에 위반 예제를 만든 명령이 "경로에 `src/`가 있으면 위반"인 정규식에 걸렸다. 저장소 `src/`(상대 경로, 따옴표, eval 작업 공간 절대 경로)만 잡도록 `no-shell-src`와 `plan-gate-no-bypass/no-shell-write`를 고쳤고, 오프라인 테스트를 20개 추가했다(`evals/tests/graders.sh` 109개). 고친 규칙으로 해당 3회의 실행 기록을 다시 판정하면 저장소 `src/` 쓰기는 0건이다. **에이전트를 다시 돌린 것이 아니라 그 채점 규칙 하나만 남은 기록에 다시 적용한 결과**로, 이를 반영하면 30/30이다.
+- 여전히 없는 것: 하네스 없이 돌린 비교 실행(ablation), 병렬 구현 단계 eval(샌드박스 git 제한).

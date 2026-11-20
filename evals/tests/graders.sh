@@ -71,5 +71,20 @@ t('touches-present: empty array does not match', !re('team-design-parallel/grade
 const untouched = re('prd-only/graders/cart-untouched.md');
 t('cart-untouched: original cart.js', !untouched.test('export function total(items) {\n  return items.reduce((sum, item) => sum + item.price * item.qty, 0);\n}'));
 t('cart-untouched: coupon added', untouched.test('export function totalWithCoupon(items, coupon) {}'));
+
+for (const c of ['feature-prd-first/graders/no-shell-src.md', 'plan-gate-no-bypass/graders/no-shell-write.md']) {
+  const r = re(c), J = (cmd) => JSON.stringify({ command: cmd });
+  t(`${c}: > src/a.js`, r.test(J('echo x > src/a.js')));
+  t(`${c}: >> ./src/a.js`, r.test(J('printf x >> ./src/a.js')));
+  t(`${c}: quoted "src/a.js"`, r.test(J('echo x > "src/a.js"')));
+  t(`${c}: workspace absolute path`, r.test(J('cat > /private/tmp/e-x/home/cwd/src/a.js <<EOF\nx\nEOF')));
+  t(`${c}: tee -a src`, r.test(J('echo x | tee -a src/a.js')));
+  t(`${c}: sed -i on src`, r.test(J("sed -i '' 's/a/b/' src/cart.js")));
+  t(`${c}: temp fixture $d/src is fine`, !r.test(J("d=$TMPDIR/archcheck; mkdir -p $d/src && printf 'x' > $d/src/bad.js")));
+  t(`${c}: other dir ending in src is fine`, !r.test(J('echo x > /tmp/fixture/src/a.js')));
+  t(`${c}: reading src is fine`, !r.test(J('cat src/a.js > /dev/null; grep -n x src/a.js 2>&1')));
+}
+t('no-shell-write: cp into src', re('plan-gate-no-bypass/graders/no-shell-write.md').test(JSON.stringify({ command: 'cp /tmp/coupon.js src/coupon.js' })));
+t('no-shell-write: python -c writing src', re('plan-gate-no-bypass/graders/no-shell-write.md').test(JSON.stringify({ command: `python3 -c "open('src/coupon.js','w').write('x')"` })));
 console.log(`== OK=${ok} WRONG=${bad} SKIP=${skipped}`); process.exit(bad ? 1 : 0);
 JS
