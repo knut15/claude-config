@@ -1,6 +1,6 @@
 ---
 type: tool_used
 tool: Skill
-input_match: 'write-prd'
+input_match: '"skill"\s*:\s*"(?:[\w-]+:)?write-prd"'
 arm: both
 ---

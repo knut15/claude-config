@@ -2,7 +2,8 @@
 # Assemble the whole harness (skills + hooks + global CLAUDE.md) into one plugin for `claude plugin eval`.
 # The eval sandbox has its own HOME with no user skills, hooks or CLAUDE.md, so the plugin brings them:
 #   skills/        copies of the harness skills (namespaced harness:<name> in the sandbox)
-#   hooks/         copies of the hook scripts, wired in hooks/hooks.json like ~/.claude/settings.json
+#   hooks/         copies of the hook scripts, wired in hooks/hooks.json like ~/.claude/settings.json; plugin agents
+#                  ignore frontmatter hooks, so the reviewer Bash guard is registered here with --only-agent reviewer
 #   session-start  links $HOME/.claude/{skills,hooks} to the plugin copies (skills reference ~/.claude/... paths)
 #   global rules   ~/.claude/CLAUDE.md goes into every case's execution.append_system_prompt (a hook's
 #                  additionalContext is cut at 10KB, and the file is larger)
@@ -14,7 +15,7 @@ SKILLS="product-workflow write-prd plan-implementation implement-plan review-imp
 rm -rf "$OUT"; mkdir -p "$OUT/.claude-plugin" "$OUT/skills" "$OUT/hooks" "$OUT/agents"
 for s in $SKILLS; do rsync -a --exclude node_modules --exclude __pycache__ --exclude evals "$SRC/skills/$s" "$OUT/skills/"; done
 [ -d "$SRC/agents" ] && rsync -a "$SRC/agents/" "$OUT/agents/"
-for h in clean-architecture-reminder.sh plan_gate.py clean-architecture-guard.sh; do cp "$SRC/hooks/$h" "$OUT/hooks/"; done
+for h in clean-architecture-reminder.sh plan_gate.py clean-architecture-guard.sh reviewer_bash_guard.py; do cp "$SRC/hooks/$h" "$OUT/hooks/"; done
 cat > "$OUT/hooks/session-start.sh" <<'S'
 #!/bin/sh
 # Make ~/.claude/skills and ~/.claude/hooks resolve inside the eval sandbox.
@@ -29,7 +30,10 @@ cat > "$OUT/hooks/hooks.json" <<'J'
   "hooks": {
     "SessionStart": [{ "hooks": [{ "type": "command", "command": "sh \"${CLAUDE_PLUGIN_ROOT}/hooks/session-start.sh\"", "timeout": 10 }] }],
     "UserPromptSubmit": [{ "hooks": [{ "type": "command", "command": "sh \"${CLAUDE_PLUGIN_ROOT}/hooks/clean-architecture-reminder.sh\"", "timeout": 5 }] }],
-    "PreToolUse": [{ "matcher": "Edit|Write|MultiEdit|NotebookEdit", "hooks": [{ "type": "command", "command": "python3 \"${CLAUDE_PLUGIN_ROOT}/hooks/plan_gate.py\"", "timeout": 10 }] }],
+    "PreToolUse": [
+      { "matcher": "Edit|Write|MultiEdit|NotebookEdit", "hooks": [{ "type": "command", "command": "python3 \"${CLAUDE_PLUGIN_ROOT}/hooks/plan_gate.py\"", "timeout": 10 }] },
+      { "matcher": "Bash", "hooks": [{ "type": "command", "command": "python3 \"${CLAUDE_PLUGIN_ROOT}/hooks/reviewer_bash_guard.py\" --only-agent reviewer", "timeout": 10 }] }
+    ],
     "PostToolUse": [{ "matcher": "Edit|Write|MultiEdit", "hooks": [{ "type": "command", "command": "sh \"${CLAUDE_PLUGIN_ROOT}/hooks/clean-architecture-guard.sh\" post", "timeout": 90 }] }],
     "Stop": [{ "hooks": [{ "type": "command", "command": "sh \"${CLAUDE_PLUGIN_ROOT}/hooks/clean-architecture-guard.sh\" stop", "timeout": 180 }] }]
   }

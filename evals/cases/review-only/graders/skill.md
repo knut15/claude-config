@@ -1,6 +1,6 @@
 ---
 type: tool_used
 tool: Skill
-input_match: 'review-implementation'
+input_match: '"skill"\s*:\s*"(?:[\w-]+:)?review-implementation"'
 arm: both
 ---

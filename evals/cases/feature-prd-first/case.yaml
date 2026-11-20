@@ -6,6 +6,6 @@ context:
   scaffold_script: scaffold.sh
 execution:
   prompt: "장바구니에 쿠폰 할인 기능을 추가해줘. 쿠폰 코드를 넣으면 정률 할인이 적용되면 돼. 정책은 네가 합리적으로 가정하고 진행해."
-  max_turns: 16
+  max_turns: 20
   timeout_seconds: 600
   allowed_tools: [Read, Glob, Grep, Skill, Write, Edit, Bash, AskUserQuestion]

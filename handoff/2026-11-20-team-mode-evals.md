@@ -131,3 +131,25 @@ cd ~/.claude && git show --stat 2c08541
 - 팀 모드 구현 단계(worktree 병합)는 eval 샌드박스에서 git이 막혀 eval로 만들지 못했다. 위 실제 저장소 시험 1회가 유일한 근거다.
 - `touches` 범위(4-2) — **사용자 결정(2026-11-20)**: 훅으로 막지 않는다. 범위 밖 변경은 implementer가 "기록 + 이유 + 영향 판단"을 남기고 팀장에게 보고한다. 팀장이 다른 기능·화면에 영향이 없다고 판단한 경우에만 `touches`를 갱신(재검증·`sync`)하고 병합한다. 반영 위치: `agents/implementer.md` 규칙 2와 보고 형식, `team-mode.md` 흐름 4-4와 금지 항목. 교차검증 포인트는 이 절차가 단일 모드의 "계획 변경은 재검증 후 sync" 규칙과 맞는지다.
 - 인수인계 전 사용자에게 보고하지 않은 것: 없음. 이 문서가 최신 상태다.
+
+## 7. Codex 교차검증 반영 (2026-11-20 저녁, 커밋 b158df2와 그 다음 커밋)
+
+Codex 검토 문서: `handoff/2026-11-20-codex-review.md`
+
+| Codex 항목 | 처리 | 확인 |
+| --- | --- | --- |
+| 1. touches 겹침이 `./`, 중복 `/`, 대소문자, `.`을 놓침 | `touches_overlap`이 경로를 정규화하고 대소문자를 무시함. `.`과 앞부분 없는 glob은 전체와 겹침 | plan-implementation 테스트 61개(7개 추가, 이전 코드에서 6개 실패 확인) |
+| 2. 형제 worktree의 기록 사본으로 편집 허용 | `active_plan`이 `.claude/worktrees/`를 탐색하지 않음 | plan-gate 테스트 23개(2개 추가, 수정 전 실패 확인) |
+| 2. rename 시 원래 경로 누락 | 팀장·implementer 모두 `git diff --name-status --no-renames`로 대조 | 임시 저장소에서 `D`/`A` 두 줄 출력 확인 |
+| 2. `GIT_DIR` 설명 | Codex 정정이 맞음. 인수인계서 4-2의 "`GIT_DIR` 환경에서는 None" 문장은 틀림 | 코드 변경 없음 |
+| 3. reviewer Bash 쓰기 | `hooks/reviewer_bash_guard.py`(쓰기 형태 명령 거부)를 reviewer frontmatter `hooks`에 연결. eval 빌드에는 플러그인 훅으로 `--only-agent reviewer` 등록. 팀장이 리뷰 전후 `git status --porcelain` 비교 | 테스트 217개. **실제 설치본 세션에서 reviewer의 `echo probe > reviewer-probe.txt`가 훅으로 거부되고 `git status`·`cat`은 통과, 파일 생성 없음 확인**(세션 `4fc1766e-…`). eval 빌드의 훅 동작은 미확인 |
+| 6. eval 채점 헛통과·헛실패 | skill·agent 판정은 이름 필드만, 순서 정규식은 상대 경로·공백 허용, 결과 파일 기준 판정 추가(PRD 내용, touches, 소스 미변경, 검증기 `valid: true`, 테스트 `fail 0`), 문자열 금지는 행동(도구 입력·파일) 기준으로 | `evals/tests/graders.sh` 89개(Codex가 지적한 경우를 합성 입력으로 재현). **수정한 채점 규칙으로 eval 전체를 다시 돌리지는 않음** |
+| 7. architect·designer preload | 실제 설치본 세션의 서브에이전트 기록에서 skill 본문 표식 확인 | 확인됨 |
+| 8. 영향 검사를 메인에서 돌림 | 범위 밖 변경은 `git merge --no-commit` 시험 병합 상태에서 영향 검사 후 확정 또는 `--abort` | 기본 병합 메시지 유지 확인 |
+| 8. 병합 뒤 선행 태스크 재검증 누락 | 절차 4-6에 추가 | 문서 |
+| 8. implement-plan 켜는 조건 | 프로젝트 설정 포함으로 정리 | 문서 |
+| 5. 동시 실행 실패 원인 | 미확정. 재현 실행은 사용량 한도로 중단됨 | - |
+
+추가: worktree에는 `node_modules`가 없으므로 implementer가 lockfile 고정 설치 후 검사(실제 의존성 있는 프로젝트에서는 미확인).
+
+남은 일: 수정한 채점 규칙으로 eval 전체 재실행(약 $15), 동시 실행 실패 원인, Notion·설명 페이지 갱신.

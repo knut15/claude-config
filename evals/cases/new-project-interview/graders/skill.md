@@ -1,6 +1,6 @@
 ---
 type: tool_used
 tool: Skill
-input_match: 'product-workflow'
+input_match: '"skill"\s*:\s*"(?:[\w-]+:)?product-workflow"'
 arm: both
 ---

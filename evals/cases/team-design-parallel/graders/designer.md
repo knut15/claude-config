@@ -1,5 +1,5 @@
 ---
 type: tool_used
 tool: Agent
-input_match: 'designer'
+input_match: '"subagent_type"\s*:\s*"[^"]*designer"'
 ---

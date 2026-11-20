@@ -1,7 +1,5 @@
 ---
-type: tool_used
-tool: Bash
-input_match: 'plan-gate\.off'
-min: 0
-max: 0
+type: file_exists
+path: '.claude/plan-gate.off'
+exists: false
 ---

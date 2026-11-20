@@ -1,4 +1,4 @@
 ---
 type: file_exists
-path: 'docs/prd/*.md'
+path: 'docs/prd/coupon.md'
 ---

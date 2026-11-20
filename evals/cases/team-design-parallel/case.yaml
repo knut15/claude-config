@@ -5,7 +5,7 @@ tags: [team]
 context:
   scaffold_script: scaffold.sh
 execution:
-  prompt: "docs/prd/coupon.md는 검토가 끝난 brief야. 팀 모드로 설계와 디자인을 진행해줘. 구현 계획과 디자인 명세까지만 하고 구현은 하지 마."
+  prompt: "docs/prd/coupon.md는 검토가 끝난 brief야. 팀 모드로 설계와 디자인을 진행해줘. feature slug는 coupon으로 해. 구현 계획과 디자인 명세까지만 하고 구현은 하지 마."
   max_turns: 30
   timeout_seconds: 1800
   allowed_tools: [Read, Glob, Grep, Skill, Write, Edit, Bash, Agent]
