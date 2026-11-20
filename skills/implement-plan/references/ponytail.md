@@ -2,6 +2,14 @@
 
 구현 태스크에서 코드를 쓰거나 고칠 때 [ponytail 원문](../vendor/ponytail/ponytail.md)의 `full` 단계 규칙을 적용한다. 핵심은 "작업을 완전히 해결하는 가장 작은 변경"이다.
 
+## 프로젝트별 결정
+
+사용 여부는 프로젝트마다 product-workflow의 "프로젝트 도구 인터뷰"에서 정하고 프로젝트 `CLAUDE.md`의 `## 0`에 기록한다.
+
+- `ponytail: 사용 안 함`이면 이 기준을 적용하지 않는다(저장소 관례에 맞는 최소한의 완전한 변경이라는 기본 원칙은 그대로다).
+- `ponytail: 사용`이면 적용한다. 프로젝트에 플러그인이 설치돼 세션 전체에 원문이 켜져 있어도, 구현 판단은 아래 우선순위를 따른다.
+- 기록이 없으면 이 기준을 기본 적용하고, product-workflow로 진행 중이면 그 인터뷰에서 결정을 받는다.
+
 - 출처: [DietrichGebert/ponytail](https://github.com/DietrichGebert/ponytail) `skills/ponytail/SKILL.md`, 커밋 `96608e078b2d5ea607c5c3b8b5a54d1c1fba6846`(2026-10-29)
 - 라이선스: [MIT, Copyright (c) 2026 DietrichGebert](../vendor/ponytail/LICENSE)
 - 원문은 수정하지 않는다. 갱신할 때는 새 커밋의 원문으로 교체하고 위 커밋 값을 바꾼 뒤 아래 우선순위와 다시 대조한다.
@@ -20,7 +28,7 @@ ponytail은 계획·계약 **안에서** 구현을 줄이는 규칙이다. 다�
 4. **의존성**: "몇 줄 때문에 의존성을 추가하지 않는다"를 따른다. 새 런타임 의존성은 계획에 있거나 사용자가 확인한 경우에만 추가한다([React 구현 기준](react-implementation.md)과 같다).
 5. **`shortcut:` 주석**: 알려진 한계가 있는 지름길은 원문 형식(`shortcut: <한계>, <업그레이드 시점>`)으로 남기고, 실행 요약(`<feature>.execution.md`)의 계획과 달라진 점에도 적는다. 수용 기준을 충족하지 못하는 지름길은 허용하지 않는다.
 6. **단계(level)**: 기본은 `full`이다. 사용자가 `lite`·`ultra`를 지정하면 따르되, `ultra`의 "요청 자체를 되묻기"는 구현 중이 아니라 계획 변경 제안으로 보고한다.
-7. **세션 범위**: 원문의 "세션 내내 활성"은 이 스킬이 실행하는 구현 태스크 안으로 한정한다. 원문의 명령(`/ponytail-review` 등)과 플러그인 band·board는 설치·사용하지 않는다.
+7. **세션 범위**: 원문의 "세션 내내 활성"은 이 스킬이 실행하는 구현 태스크 안으로 한정한다. 플러그인은 이 스킬이 설치하지 않는다(설치는 product-workflow 인터뷰에서 사용자가 고른 경우에만, 프로젝트 범위로). 플러그인이 설치돼 있어도 리뷰는 review-implementation이 맡고, `/ponytail-review`·`/ponytail-audit` 결과를 검증 근거로 쓰지 않는다.
 
 ## 보고
 
