@@ -1,0 +1,63 @@
+#!/bin/sh
+# Commit message rule (https://wikidocs.net/332862): "<type>: <description>"
+#   type: feat | fix | docs | style | refactor | test | chore   (no scope)
+# Usage:
+#   as a git hook:  .githooks/commit-msg <message-file>      (git passes the file)
+#   in CI:          .githooks/commit-msg --range <base>..<head>
+# Exits non-zero with a Korean error message when a message breaks the rule.
+TYPES='feat|fix|docs|style|refactor|test|chore'
+
+check() { # $1 = message text, $2 = label for errors
+  msg=$(printf '%s\n' "$1" | sed '/^# ------------------------ >8 ------------------------$/,$d' | grep -v '^#')
+  header=$(printf '%s\n' "$msg" | sed -n '1p')
+  second=$(printf '%s\n' "$msg" | sed -n '2p')
+  # Messages git writes itself.
+  case "$header" in
+    'Merge '*|'Revert "'*|'fixup! '*|'squash! '*|'amend! '*) return 0 ;;
+  esac
+  err=''
+  if [ -z "$(printf '%s' "$header" | tr -d '[:space:]')" ]; then
+    err='제목(첫 줄)이 비어 있습니다.'
+  elif ! printf '%s\n' "$header" | grep -Eq "^($TYPES): [^[:space:]]"; then
+    if printf '%s\n' "$header" | grep -Eq "^($TYPES)\("; then
+      err='scope는 쓰지 않습니다. "타입(범위): ..." 대신 "타입: ..." 형식으로 쓰세요.'
+    elif printf '%s\n' "$header" | grep -Eq "^[A-Za-z]+: "; then
+      err="허용되지 않은 타입입니다: $(printf '%s' "$header" | cut -d: -f1)"
+    else
+      err='형식이 "타입: 변경 내용"이 아닙니다(콜론 뒤 한 칸 띄우고 설명).'
+    fi
+  else
+    desc=$(printf '%s\n' "$header" | sed -E "s/^($TYPES): //" | sed -E 's/[[:space:]]+$//')
+    lower=$(printf '%s' "$desc" | tr '[:upper:]' '[:lower:]')
+    case "$lower" in
+      update|'update code'|fix|bug|'fix bug'|wip|change|changes|수정|변경|업데이트|버그|버그\ 수정|작업|코드\ 수정|기타)
+        err="설명이 너무 모호합니다: \"$desc\". 무엇을 바꿨는지 적으세요(예: 로그인 오류 수정)." ;;
+    esac
+  fi
+  if [ -z "$err" ] && [ -n "$second" ]; then
+    err='제목과 본문 사이에 빈 줄이 필요합니다.'
+  fi
+  if [ -n "$err" ]; then
+    {
+      echo "커밋 메시지 규칙 위반${2:+ ($2)}: $err"
+      echo "  받은 제목: $header"
+      echo '  형식: 타입: 변경 내용   (타입: feat | fix | docs | style | refactor | test | chore)'
+      echo '  예:   feat: 로그인 기능 추가 / fix: 로그인 오류 수정 / docs: README 문서 수정'
+    } >&2
+    return 1
+  fi
+  return 0
+}
+
+if [ "${1:-}" = "--range" ]; then
+  [ -n "${2:-}" ] || { echo "사용법: $0 --range <base>..<head>" >&2; exit 2; }
+  shas=$(git rev-list --no-merges "$2") || { echo "커밋 범위를 읽을 수 없습니다: $2" >&2; exit 2; }
+  status=0
+  for sha in $shas; do
+    check "$(git log -1 --format=%B "$sha")" "$(git log -1 --format=%h "$sha")" || status=1
+  done
+  exit $status
+fi
+
+[ -f "${1:-}" ] || { echo "사용법: $0 <message-file> | --range <base>..<head>" >&2; exit 2; }
+check "$(cat "$1")" || exit 1

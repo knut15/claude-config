@@ -44,6 +44,14 @@ Sentry 연결 요청 = 기능(위 흐름) · Sentry 이슈 조사 = 버그(규�
     4. 커밋한다.
   - push, 원격 실행 확인, 브랜치 보호의 필수 check 지정은 외부 동작이라 따로 확인을 받는다. 원격 실행 결과를 보기 전에는 "CI 파일 작성"까지만 보고한다.
   - **기록**: `ci: GitHub Actions — .github/workflows/verify.yml (pnpm verify)` 또는 `ci: 없음`을 남긴다. 필수 check로 지정했는지도 함께 적는다.
+- **프로젝트 도구 인터뷰 — 커밋 메시지 규칙**: 프로젝트 `CLAUDE.md`의 `## 0`에 `commit-msg` 결정이 없으면 PRD 인터뷰에서 AskUserQuestion으로 묻는다. 선택지는 "강제 — 규칙을 어기면 오류와 함께 커밋 거부(권장)"와 "강제 안 함"이다. 질문에 규칙 요약(`타입: 변경 내용`, 타입 `feat·fix·docs·style·refactor·test·chore`)을 적는다. 결정이 기록돼 있으면 다시 묻지 않는다.
+  - **강제**: [커밋 메시지 규칙 강제 절차](references/commit-msg.md)를 따른다. 순서는 이렇다.
+    1. [검사기](assets/commit-msg/commit-msg)를 `.githooks/commit-msg`로 설치한다.
+    2. `core.hooksPath`를 연결한다(JS 프로젝트는 `prepare` 스크립트로).
+    3. 나쁜 메시지는 거부되고 좋은 메시지는 통과하는지 직접 실행해 확인한다.
+    4. CI가 있으면 PR 커밋 메시지 검사를 추가한다.
+  - 이후 이 프로젝트의 모든 커밋(Claude 커밋 포함)은 이 형식을 따른다. 거부되면 `--no-verify`로 우회하지 않는다.
+  - **기록**: `commit-msg: 강제 — .githooks/commit-msg (타입: 변경 내용)` 또는 `commit-msg: 강제 안 함`을 남긴다.
 - **프로젝트 `CLAUDE.md`**: 새 프로젝트를 세팅하는 태스크(뼈대 생성·검사 연결)에서 저장소 루트에 짧은 `CLAUDE.md`를 만든다. 그 프로젝트에만 해당하는 사실만 적는다 — 스택과 패키지 매니저, 실제 실행·검사 명령(lint·types·test·arch·build 등), `docs/` 안의 PRD·계획·아키텍처/디자인 계약 위치, 사용자가 정한 프로젝트 고유 규칙. 형식은 Andrej Karpathy 기준을 따른다: 맨 위 `## 0. 이 프로젝트의 규칙`에 위 사실을 적고, `---` 아래에 [multica-ai/andrej-karpathy-skills](https://github.com/multica-ai/andrej-karpathy-skills)의 `CLAUDE.md` 원문(커밋 `2c60614`, 고정 주소 `https://raw.githubusercontent.com/multica-ai/andrej-karpathy-skills/2c60614/CLAUDE.md`)을 출처 한 줄과 함께 그대로 붙인다. 원문은 번역·요약·수정하지 않고, 받아올 수 없으면 그 사실을 보고한다. 전역 `~/.claude/CLAUDE.md`와 스킬에 있는 워크플로우 규칙은 복사하지 않는다. 이미 `CLAUDE.md`나 `AGENTS.md`가 있으면 덮어쓰지 않고 빠졌거나 틀린 사실만 고친다. 명령·경로가 바뀌는 태스크에서 함께 갱신하되, 작업 공간 파일이므로 필수 검사를 실행하기 전에 고친다. 실제로 확인하지 않은 명령을 적지 않는다.
 - 아키텍처는 **clean-architecture**, UI는 **design-quality**를 구현과 리뷰에 함께 적용한다. 토큰·컴포넌트·디자인 계약은 프로젝트별로 결정한다. 하위 스킬이 언급한 선택 도구가 없으면 사용 가능한 동등한 검증 경로를 확인하고 한계를 기록한다. 필수 검증이 불가능하면 통과로 취급하지 않는다.
 
