@@ -25,6 +25,7 @@ description: Strict Clean Architecture for application code. Use automatically, 
 4. 순환 의존성, 해석되지 않는 import, public API를 건너뛴 외부 계층의 내부 파일 참조.
 5. 업무 규칙을 UI 이벤트 핸들러·라우터·DB 모델에 배치하거나, shared/utils로 옮겨 경계 검사를 피하는 행위.
 6. 검사 실패를 숨기기 위한 규칙 비활성화, ignore 범위 확대, 타입 단언/any/ts-ignore, 성공 종료 코드 강제.
+7. 프로젝트가 `typescript-any: 차단`을 고른 경우(프로젝트 `CLAUDE.md`) `any` 타입과 `@ts-ignore`·`@ts-nocheck`의 모든 사용. [any 차단 ESLint 설정](assets/eslint.no-any.mjs)과 tsconfig `strict`로 lint·타입 검사 오류가 되게 한다.
 
 엄격함은 의존성과 책임에 적용한다. 단순 기능에 불필요한 클래스·리포지터리·빈 계층을 만들지는 않는다. 순수 함수와 구조적 타입을 사용할 수 있다. 외부의 검증된 순수 라이브러리가 안쪽에 꼭 필요하면 근거와 허용 범위를 명시한 프로젝트 결정으로 다루며 임의로 예외를 추가하지 않는다.
 
