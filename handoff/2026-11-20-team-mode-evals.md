@@ -96,7 +96,7 @@ bash ~/.claude/skills/product-workflow/tests/commit-msg.sh      # OK=22
 2. **plan_gate worktree 분기의 허용 범위**(`plan_gate.py:83`, `161`)
    - worktree 안에서는 메인 기록에 **어떤 태스크든** in_progress면 편집을 허용한다. 태스크별로 범위를 묶지 않는다.
    - 범위 확인은 팀장이 병합 전에 `git diff --name-only HEAD...<branch>` ⊆ `touches`로 한다. 이건 절차일 뿐 도구가 강제하지 않는다. 이 공백을 받아들일 수 있는지, 아니면 훅에서 강제해야 하는지 판단해 달라.
-   - `main_checkout_root`는 common dir 이름이 `.git`일 때만 동작한다. bare 저장소, 서브모듈, `GIT_DIR` 환경에서는 None을 돌려줘 막는 쪽(안전)으로 간다.
+   - `main_checkout_root`는 common dir 이름이 `.git`이고 checkout 경로와 다를 때만 메인 체크아웃을 찾는다. bare 저장소(`bare.git`)나 서브모듈에서 만든 linked worktree에서는 None을 돌려줘 메인 기록을 보지 않는다(막는 쪽). `GIT_DIR`·`GIT_WORK_TREE`를 명시해도 일반 worktree면 메인 기록이 인정된다(Codex 정정, 7절).
 3. **reviewer의 읽기 전용성**: Write/Edit은 막았지만 Bash가 있다. 파일을 쓰지 말라는 규칙은 프롬프트에만 있다. 훅이나 `disallowedTools` 패턴으로 막을 방법이 있는지 확인해 달라.
 4. **`execution.py` 지문 호환성**: `.claude/worktrees/`가 없는 저장소에서는 이전 버전과 지문이 같아야 한다. 이론상 같다. 기존 기록(예: mongrong)으로는 확인하지 않았다. mongrong은 사용자 지시로 건드리지 않는다. 임시 기록으로 v-before/after를 비교해 주면 좋다.
 5. **team-design-parallel의 동시 실행 실패 원인**
