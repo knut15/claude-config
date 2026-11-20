@@ -36,7 +36,7 @@ python3 ~/.claude/skills/plan-implementation/scripts/validate_plan.py docs/plans
 python3 ~/.claude/skills/plan-implementation/scripts/validate_plan.py docs/plans/feature.tasks.json --plan docs/plans/feature.md --require-unblocked
 ```
 
-출력의 `parallel_groups`는 병렬 구현 후보다. 같은 의존 깊이에 있고, 서로 선행 관계가 없고, 차단되지 않았고, 모두 `touches`를 적었고, 그 범위가 겹치지 않는 태스크 묶음이다. 겹침 판정은 보수적이다(경로 접두어와 glob 앞부분 기준). 실제 실행 가능 여부는 implement-plan의 `next_available_tasks`와 함께 본다.
+출력의 `parallel_groups`는 병렬 구현 후보다. 같은 의존 깊이에 있고, 서로 선행 관계가 없고, 차단되지 않았고, 모두 `touches`를 적었고, 그 범위가 겹치지 않는 태스크 묶음이다. 겹침 판정은 보수적이다. 경로 접두어와 glob 앞부분을 비교하고, `./`·중복 `/`·대소문자 차이는 같은 경로로 본다. `.`이나 앞부분이 없는 glob(`*.ts`, `**`)은 작업 공간 전체와 겹친다. 실제 실행 가능 여부는 implement-plan의 `next_available_tasks`와 함께 본다.
 
 `--plan`을 주면 Markdown 계획과 JSON을 대조한다. JSON의 모든 태스크가 `### TASK-001 — 이름` 형태의 제목으로 Markdown에 있어야 하고, Markdown의 TASK 제목은 모두 JSON에 있어야 한다. 각 태스크 섹션 본문에는 그 태스크의 REQ/AC ID와 선행 태스크 ID가 적혀 있어야 한다. 계획 Markdown이 있으면 항상 `--plan`과 함께 실행한다.
 

@@ -72,6 +72,9 @@ base; PLAN=docs/plans/nope.md; t "missing md file" 1 'Cannot read plan Markdown'
 base; t "no touches -> no parallel groups" 0 '"parallel_groups": \[\]'
 base; m 'd["tasks"][1]["touches"]=["src/cart/quantity.ts"]; d["tasks"][2]["touches"]=["src/coupon/**"]'; out=$(python3 $V $J --plan "$PLAN" | python3 -c 'import json,sys; print(json.load(sys.stdin)["parallel_groups"])'); if [ "$out" = "[['TASK-002', 'TASK-003']]" ]; then ok=$((ok+1)); r=OK; else bad=$((bad+1)); r=WRONG; echo "$out"; fi; printf '%-5s %-42s\n' $r "disjoint touches -> parallel group"
 base; m 'd["tasks"][1]["touches"]=["src/cart/"]; d["tasks"][2]["touches"]=["src/cart/coupon.ts"]'; t "overlapping touches -> not parallel" 0 '"parallel_groups": \[\]'
+for pair in '"./src/x"|"src/x"' '"src//x"|"src/x"' '"src/X"|"src/x"' '"."|"src/x"' '"./"|"src/x"' '"src/x/"|"src/x/a.ts"' '"./src/**"|"src/x"'; do
+  base; m "d['tasks'][1]['touches']=[${pair%%|*}]; d['tasks'][2]['touches']=[${pair##*|}]"; t "same path spelled ${pair%%|*} vs ${pair##*|}" 0 '"parallel_groups": \[\]'
+done
 base; m 'd["tasks"][1]["touches"]=["src/a.ts"]'; t "only one side declares touches" 0 '"parallel_groups": \[\]'
 base; m 'd["tasks"][0]["touches"]=["src/a.ts"]; d["tasks"][1]["touches"]=["src/b.ts"]'; t "dependent tasks never parallel" 0 '"parallel_groups": \[\]'
 base; m 'd["tasks"][1]["touches"]=[]'; t "empty touches" 1 'touches must not be empty'

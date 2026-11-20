@@ -60,6 +60,8 @@ def active_plan(root):
     found = []
     for dirpath, dirnames, filenames in os.walk(root):
         dirnames[:] = [d for d in dirnames if d not in SKIP_DIRS]
+        if Path(dirpath).name == ".claude":  # .claude/worktrees/* are other checkouts; their record copies never count
+            dirnames[:] = [d for d in dirnames if d != "worktrees"]
         if len(Path(dirpath).relative_to(root).parts) > 6:
             dirnames[:] = []
         found += [Path(dirpath) / f for f in filenames if f.endswith(".execution.json")]

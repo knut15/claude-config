@@ -58,6 +58,16 @@ R_SAVE=$R; R=$W
 t "worktree edit uses main in_progress"  allow Write "$W/src/new_in_worktree.ts" "" "export const y = 1"
 ( cd "$R_SAVE" && python3 "$EXEC" status docs/plans/cart.execution.json TASK-001 needs_fix >/dev/null )
 t "worktree edit blocked without main task" 'main checkout .*no task is in_progress' Write "$W/src/new_in_worktree.ts" "" "export const y = 1"
+# A stale copy of an active record inside a sibling worktree must not open the gate (records live in the main checkout).
+B="$R_SAVE/.claude/worktrees/agent-b"; git -C "$R_SAVE" worktree add -q "$B" -b worktree-agent-b
+( cd "$R_SAVE" && python3 "$EXEC" status docs/plans/cart.execution.json TASK-001 in_progress >/dev/null )
+cp "$R_SAVE/docs/plans/cart.execution.json" "$B/docs/plans/cart.execution.json"
+( cd "$R_SAVE" && python3 "$EXEC" status docs/plans/cart.execution.json TASK-001 needs_fix >/dev/null )
+t "sibling worktree record does not count" 'no task is in_progress' Write "$W/src/new_in_worktree.ts" "" "export const y = 1"
+R=$R_SAVE
+t "main edit ignores worktree records"     'no task is in_progress' Write "$R/src/new_feature2.ts" "" "export const z = 1"
+R=$W
+git -C "$R_SAVE" worktree remove --force "$B"
 R=$R_SAVE; git -C "$R" worktree remove --force "$W"
 N="$WORK/nogit"; mkdir -p "$N/src"; echo '{}' > "$N/package.json"; echo 'a' > "$N/src/a.ts"
 out=$(payload Edit "$N/src/a.ts" a b "$N" | python3 "$GATE")

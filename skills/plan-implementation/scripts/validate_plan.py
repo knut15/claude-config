@@ -54,13 +54,22 @@ GLOB_CHARS = re.compile(r"[*?\[{]")
 
 
 def touches_overlap(left, right):
-    """Conservative: two `touches` lists overlap when any path/glob of one can cover a path of the other."""
+    """Conservative: two `touches` lists overlap when any path/glob of one can cover a path of the other.
+
+    Paths are compared after dropping `./` and repeated `/` and folding letter case (case-insensitive file
+    systems treat `src/X` and `src/x` as one file). `.` or a glob with no literal prefix covers the whole workspace.
+    """
     def split(pattern):
         cut = GLOB_CHARS.search(pattern)
-        return (pattern[:cut.start()], True) if cut else (pattern.rstrip("/"), False)
+        head = pattern[:cut.start()] if cut else pattern
+        parts = [part for part in head.split("/") if part not in ("", ".")]
+        prefix = "/".join(parts).casefold()
+        if cut and parts and head.endswith("/"):
+            prefix += "/"  # `src/**` must not cover `srcfoo/x`
+        return prefix, bool(cut)
 
     def covers(prefix, is_glob, other):
-        if is_glob:
+        if is_glob or not prefix:  # a glob covers by string prefix; "" is the workspace root
             return other.startswith(prefix)
         return other == prefix or other.startswith(prefix + "/")
 
