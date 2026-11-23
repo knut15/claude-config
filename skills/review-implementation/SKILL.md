@@ -1,6 +1,8 @@
 ---
 name: review-implementation
 description: Review completed implementation against its PRD and development plan, trace requirements to code and verification, find omissions and concrete bugs, and repair confirmed in-scope issues with regression checks and re-review. Use automatically for PRD/plan-based implementation review, completion audits, or post-implementation bug checks. Korean triggers include 구현 결과 리뷰, PRD 대비 누락 확인, 계획 대비 코드 검토, 구현 완료 점검. Defaults to review-and-repair; honor explicit review-only or no-edit instructions. Not a replacement for drafting PRDs or initial implementation planning.
+model: opus
+effort: high
 ---
 
 # PRD·구현 계획 기반 코드 리뷰와 수정

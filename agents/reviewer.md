@@ -5,6 +5,7 @@ tools: Read, Grep, Glob, Bash
 disallowedTools: Agent, Write, Edit, NotebookEdit
 skills: [review-implementation, clean-architecture]
 model: claude-opus-5-5
+effort: high
 hooks:
   PreToolUse:
     - matcher: "Bash"

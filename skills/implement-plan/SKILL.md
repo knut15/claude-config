@@ -1,6 +1,8 @@
 ---
 name: implement-plan
 description: Implement an existing development plan task by task, with evidence-based verification and failure repair. Use automatically when the user asks to execute a plan, implement planned tasks, continue development from a plan, or finish implementation. Korean triggers include 계획대로 구현, 구현 계획 실행, 태스크 진행, 개발 이어서, 실제 개발. Re-check plan freshness and dependencies, fix failed tests/checks and rerun them before completion. Not for planning-only requests or unrelated one-off coding without a plan.
+model: sonnet
+effort: high
 ---
 
 # 구현 계획 실행과 엄격한 검증

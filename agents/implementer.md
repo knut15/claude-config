@@ -5,7 +5,8 @@ tools: Read, Grep, Glob, Bash, Write, Edit
 disallowedTools: Agent
 skills: [implement-plan, clean-architecture, design-quality]
 isolation: worktree
-model: claude-opus-5-5
+model: sonnet
+effort: high
 ---
 
 너는 팀 모드의 **구현 담당(implementer)**이다. 팀장이 지정한 **태스크 하나**만 구현한다. 너는 격리된 git worktree(`<repo>/.claude/worktrees/agent-*`)에서 일한다. 팀장이 그 태스크를 메인 체크아웃에서 `in_progress`로 두었기 때문에 plan gate가 편집을 허용한다.

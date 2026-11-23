@@ -8,7 +8,7 @@
 - 작은 수정(plan gate 기준)에는 쓰지 않는다. 계획과 태스크가 없어 나눌 일이 없기 때문이다. 팀 모드로 요청받았더라도 그 이유를 알리고 바로 고친다.
 - 기능·큰 수정은 사용자가 팀 모드를 명시적으로 요청했으면 크기와 관계없이 따른다. 병렬로 할 일이 없는 단계만 단일로 진행하고, 그 사실을 보고한다.
   - 설계: 화면이 없으면 architect만 띄운다.
-  - 구현: 검증기의 `parallel_groups`가 비어 있으면 팀장이 순서대로 구현한다.
+  - 구현: 검증기의 `parallel_groups`가 비어 있으면 implementer를 한 번에 하나씩 순서대로 띄운다.
   - 리뷰: `state`·`architecture` 태스크가 있으면 독립 reviewer를 쓴다. 구현자가 아닌 눈으로 보는 것이 팀 모드의 핵심 이득이다. `ui` 태스크만 있는 기능은 리뷰하지 않는다.
 - `team-mode: 사용` 기록만 있고 이번 요청에 명시가 없으면, 태스크가 3개 이하이거나 `parallel_groups`가 비었을 때 단일 모드를 권한다. 그때도 `state`·`architecture` 태스크가 있으면 독립 리뷰는 한다.
 - 작업자 정의는 `~/.claude/agents/`의 architect, designer, implementer, reviewer다. 하나라도 없으면 단일 모드로 진행하고 그 사실을 보고한다.
@@ -59,14 +59,15 @@
 5. 작업자 질문은 사용자에게 묻거나 기존 결정으로 답한다. 계획·디자인 문서를 고쳤으면 다시 검증한다.
 6. 계획·디자인 문서를 커밋한다. 그다음 `execution.py init`을 실행한다.
 
-### 4. 구현 — 병렬 묶음은 implementer, 나머지는 팀장
-1. `execution.py check`의 `next_available_tasks`와 검증기 출력의 `parallel_groups`의 교집합으로 이번 묶음을 정한다. 한 번에 최대 3개다. 묶음이 1개짜리면 팀장이 단일 모드로 직접 구현한다.
+### 4. 구현 — implementer가 하고, 팀장은 합치고 검증한다
+1. `execution.py check`의 `next_available_tasks`와 검증기 출력의 `parallel_groups`의 교집합으로 이번 묶음을 정한다. 한 번에 최대 3개다. 묶음이 1개짜리여도 implementer 하나에 맡긴다. 구현은 팀장 모델(Fable)이 아니라 implementer 모델로 하기 위해서다.
 2. 묶음의 태스크를 모두 메인 체크아웃에서 `execution.py status <기록> <TASK> in_progress`로 바꾼다. worktree 안의 편집은 plan gate가 메인 체크아웃 기록을 보고 허용한다.
 3. **한 메시지에서** 태스크마다 implementer를 하나씩 띄운다. 지시에 넣을 것:
    - TASK ID
    - 계획·tasks.json·디자인 명세의 메인 체크아웃 절대 경로
    - 그 태스크의 `touches`와 `checks`
    - 커밋 메시지 규칙
+   구조를 바꾸는 태스크(`kind: architecture`)는 Agent 호출의 `model`을 `opus`로 지정한다. 그 밖의 태스크는 지정하지 않는다(implementer 기본값 Sonnet).
 4. 돌아오면 작업자마다 병합 전에 다음을 확인한다.
    - 보고한 브랜치가 실제로 있는지(`git worktree list`, `git branch`).
    - `git diff --name-status --no-renames HEAD...<branch>`에 나온 모든 경로가 그 태스크의 `touches` 안에 있는지. `--no-renames`를 빼면 이름을 바꾼 파일의 원래 경로(삭제)가 목록에서 빠진다.
@@ -105,5 +106,7 @@
 - reviewer의 읽기 전용은 세 겹으로 지킨다: Write·Edit 도구 없음, Bash 훅(`~/.claude/hooks/reviewer_bash_guard.py`)이 쓰기 형태의 명령을 거부, 리뷰 전후 `git status` 비교. 훅은 명령 문자열을 거르는 장치이지 샌드박스가 아니다. 테스트가 만드는 산출물이나 인터프리터 안에서의 쓰기까지 막지는 못하므로 전후 비교를 생략하지 않는다.
 - 작업자 보고의 "통과"를 근거로 쓰지 않는다. 공식 근거는 메인 작업 공간의 `execution.py run`뿐이다.
 - 병렬 묶음을 합치면 작업 공간 지문이 바뀐다. 그래서 묶음의 검사는 반드시 병합 **뒤에** 돌린다.
-- 비용이 단일 모드보다 크다. 작업자마다 스킬 문서를 다시 읽기 때문이다. 묶음 크기는 3 이하로 둔다. 작업자는 메인 세션 모델을 따르지 않고 Opus 5.5로 돈다(`~/.claude/agents/*.md`의 `model`).
+- 비용이 단일 모드보다 크다. 작업자마다 스킬 문서를 다시 읽기 때문이다. 묶음 크기는 3 이하로 둔다.
+- 모델은 역할마다 다르고 `~/.claude/agents/*.md`의 `model`·`effort`가 정한다: architect는 Fable(xhigh), designer와 reviewer는 Opus 5.5(high), implementer는 Sonnet(high)이다. 팀장은 세션 모델(Fable)이다.
+- 팀장은 `implement-plan`과 `review-implementation`을 Skill 도구로 부르지 않는다. 이 두 스킬은 부르는 순간 그 턴의 모델을 구현용(Sonnet)·리뷰용(Opus)으로 바꾼다. 통합·병합·근거 기록·최종 판정은 Fable로 해야 하므로, 필요한 절차는 `~/.claude/skills/implement-plan/references/execution.md` 같은 파일을 직접 읽는다.
 - 실험 기능인 agent teams(`CLAUDE_CODE_EXPERIMENTAL_AGENT_TEAMS`)는 쓰지 않는다. 작업자끼리 대화할 필요가 없고, 일반 서브에이전트로 충분하다.
