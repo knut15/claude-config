@@ -32,6 +32,8 @@ TRIVIAL_COMMAND = re.compile(r"^\s*(true|false|:|exit(\s+\d+)?|echo\b.*|printf\b
 MASKING_COMMAND = re.compile(r"\|\|\s*(true|:|exit\s+0|echo\b)|;\s*(true|:|exit\s+0)\s*$|\bset\s+\+e\b|--passWithNoTests|--pass-with-no-tests|--exit-zero|--no-fail")
 # How much a task must be verified: "ui" (screen/design only) may have no checks; the others need at least one.
 KINDS = ("ui", "state", "architecture")
+# Which grade of model the coordinator gives the task (its grade table maps A-D to an agent, model and effort).
+GRADES = ("A", "B", "C", "D")
 # A require_output that pins an exact count ("228 passed") breaks as soon as a later task adds a test.
 PINNED_COUNT = re.compile(r"(?<![\[\\{\d])\d{2,}\s*(passed|tests?|total|specs?|examples?)\b")
 
@@ -243,10 +245,12 @@ def validate(manifest_path, plan_path=None):
 
     for index, task in enumerate(data["tasks"]):
         label = "tasks[{}]".format(index)
-        if not object_fields(task, task_fields, label, {"touches", "kind"} if version >= 3 else frozenset()):
+        if not object_fields(task, task_fields, label, {"touches", "kind", "grade"} if version >= 3 else frozenset()):
             continue
         if "kind" in task and task["kind"] not in KINDS:
             errors.append(label + ".kind must be one of: " + ", ".join(KINDS))
+        if "grade" in task and task["grade"] not in GRADES:
+            errors.append(label + ".grade must be one of: " + ", ".join(GRADES))
         identifier = text(task["id"], label + ".id")
         meaningful(text(task["title"], label + ".title"), "title", label + ".title")
         for field in ("requirements", "acceptance_criteria", "depends_on", "completion_criteria", "verification"):

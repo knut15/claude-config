@@ -262,5 +262,15 @@ import json; d = json.load(open('$E5')); E = {e['task']: e for e in d['evidence'
 two, three = E['TASK-002'], E['TASK-003']
 print(all('#' not in e['reused_from'] for e in (two, three)), two['ran_at'] == three['ran_at'], two['ran_at'] <= two['finished_at'])"
 
+# --- changing a task's grade (which model does it) does not touch its evidence
+X run $E5 TASK-001 >/dev/null
+t "chain task verified before the grade change" 0 'TASK-001 -> verified'            X status $E5 TASK-001 verified
+python3 - <<'PY'
+import json
+p = 'docs/plans/chain.tasks.json'; d = json.load(open(p)); d["tasks"][0]["grade"] = "A"; json.dump(d, open(p, 'w'), ensure_ascii=False, indent=1)
+PY
+t "grade change syncs without task changes" 0 'Synced with plan: no task changes'    X sync $E5
+t "...and the task stays verified and fresh" 0 "^1 \[\]$"                          sh -c "python3 '$TOOL' check $E5 --strict-fresh | python3 -c 'import json,sys; d=json.load(sys.stdin); print(d[\"status_counts\"][\"verified\"], d[\"stale_verified_tasks\"])'"
+
 echo "== OK=$ok WRONG=$bad"
 [ "$bad" = 0 ]

@@ -1,0 +1,109 @@
+---
+name: coordinator
+description: The single entry for development work. Grades each piece of work A-D, picks the worker, model, effort and code agent (Claude Code or Codex) from its grade table, and runs the work through product-workflow's stages with parallel workers. Use automatically, without being named, whenever the user asks to build, add, or change a feature, start a project, make a non-trivial code change, or fix a bug beyond a small fix in an application repository. Korean triggers include 만들어줘, 기능 추가, 프로젝트 시작, 개발해줘, 코디네이터, 병렬로. The main session is the coordinator and never hands this role to a subagent. Not for plain questions or config-only work.
+---
+
+# 코디네이터
+
+메인 세션이 코디네이터다. 요청을 받아 작업으로 나누고, 작업마다 등급(A~D)을 매기고, 등급표에서 도구·모델·추론 강도를 골라 맞는 작업자와 스킬을 불러 끝까지 진행한다.
+
+- 단계와 통과 조건은 `product-workflow`가 정한다.
+- 작업자를 띄우고 합치는 방법은 [팀 모드](../product-workflow/references/team-mode.md)가 정한다. 코디네이터가 그 문서의 팀장이다.
+- 이 스킬은 **누가 어떤 모델로 할지**만 정한다.
+
+이 역할은 서브에이전트에게 넘기지 않는다. 서브에이전트는 사용자에게 묻지 못하고 다른 작업자를 띄우지 못한다.
+
+## 1. 접수
+
+| 요청 | 처리 |
+| --- | --- |
+| 질문, 설명, 짧은 조회 | 직접 답한다 |
+| 작은 수정(plan gate 기준) | 직접 고친다. 계획이 없어 나눌 일이 없고, 작업자를 띄우는 비용이 더 크다 |
+| 기능, 프로젝트 시작, 큰 수정, 원인 모르는 버그 | `product-workflow`를 불러 그 단계를 따르고, 실행은 팀 모드 절차로 한다 |
+| 한 단계만 요청(PRD만, 계획만, 리뷰만) | 그 단계만 한다 |
+
+사용자가 "팀 모드로"라고 하지 않아도 세 번째 줄은 항상 팀 모드 절차다. 병렬로 할지는 코디네이터가 계획을 보고 정한다.
+
+## 2. 등급
+
+등급표는 `python3 ~/.claude/skills/coordinator/scripts/coordinator.py table --root .`로 본다. 프로젝트에 `.claude/grades.json`이 있으면 그 표를, 없으면 이 스킬의 [grades.json](grades.json)을 쓴다.
+
+| 등급 | 기준 | 예 |
+| --- | --- | --- |
+| A | 구조를 결정한다 | 새 프로젝트의 계층·데이터 모델·기술 선택, 여러 기능에 걸친 구조 변경 |
+| B | 설계가 필요하거나, 원인이 불명확하거나, 위험이 크다 | 기능 계획과 태스크 분해, 디자인 명세, 원인 모르는 버그 조사, 리뷰, 인증·결제·마이그레이션 |
+| C | 수정 범위나 완료 조건이 정해져 있다 | 계획된 태스크 구현(`touches`와 `checks`가 있다) |
+| D | 기존 자료를 살펴보고 요약·정리한다 | 코드 탐색, 문서 요약, 기록 정리 |
+
+- 작업 종류별 기본 등급은 등급표의 `work`에 있다(구조 A, 계획·디자인·조사·리뷰 B, 구현 C, 탐색 D).
+- 계획 태스크의 등급은 architect가 `tasks.json`의 `grade`에 적는다. 없으면 C로 본다.
+- 판단이 갈리면 높은 쪽을 고른다.
+- 코디네이터 자신은 세션 모델로 돈다. 등급으로는 B다.
+
+## 3. 배정
+
+1. **기본값은 작업자 정의다.** `~/.claude/agents/*.md`에 적힌 모델과 추론 강도를 그대로 쓴다(architect는 A, designer·reviewer는 B, implementer는 C에 맞춰져 있다).
+2. **등급에 맞지 않으면 등급표에서 고른다.** 작업자 정의의 값이 그 작업 등급의 후보에 없을 때다. `coordinator.py pick --grade <등급> --engine claude`가 값을 알려 준다.
+   - 기존 구조 안의 기능 계획(B)을 architect에게 맡길 때: Fable high로 낮춘다.
+   - 구조를 바꾸는 태스크(`kind: architecture`)를 implementer에게 맡길 때: C의 첫 후보(Opus high)로 올린다.
+3. **근거가 있으면 바꾼다.** 등급을 올리거나 내리고, 그 등급의 후보에서 다시 고른다.
+   - 올릴 때: 같은 검사에서 두 번 실패했다. 범위가 `touches` 밖으로 커졌다. 구조 결정이 섞여 있다. 원인을 찾지 못했다.
+   - 내릴 때: 화면만 바꾸고 고칠 파일이 한두 개다(`kind: ui`). 탐색과 정리뿐이다.
+4. **호출할 때 지정한다.** Claude 작업자는 Agent 도구의 `model`(별칭: `fable`, `opus`, `sonnet`)과 `effort`에 정한 값을 넣는다. 이 스킬이 추론 강도 지정을 요구하므로 `effort`를 항상 넣는다. 호출할 때 지정한 값이 작업자 정의보다 우선한다.
+5. **보여 주고 진행한다.** 아래 7절의 배정표를 사용자에게 보여 주고 승인을 기다리지 않고 진행한다. 기본값과 다르게 배정한 줄에는 이유를 적는다. 진행 중에 바꾸면 `<feature>.execution.md`의 "계획과 달라진 점"에 한 줄 남긴다.
+
+사용자가 등급·모델·도구를 지정하면 그것이 먼저다("이 작업은 A로", "리뷰는 Codex로", "Codex 쓰지 마").
+
+## 4. Claude Code와 Codex
+
+| 상황 | 맡는 쪽 | 이유 |
+| --- | --- | --- |
+| 사용자에게 물어야 하는 일, 통합·병합·근거 기록·최종 판정 | 코디네이터 | 메인 세션만 할 수 있다 |
+| 계획, 설계, 디자인 명세 | Claude 작업자 | 하네스 스킬이 미리 실려 있다 |
+| 구현 | Claude 작업자가 기본 | plan gate와 아키텍처·디자인 검사 훅은 Claude Code에서만 동작한다 |
+| 리뷰 | Claude reviewer 하나와 Codex 하나 | 다른 계열 모델이라 같은 실수를 덜 공유하고, Codex는 읽기 전용 샌드박스가 쓰기를 막는다 |
+
+- Codex를 쓸 수 있는지는 `coordinator.py check`의 `codex_available`로 확인한다. 없으면 전부 Claude 작업자로 하고 그렇게 보고한다.
+- 구현을 Codex에 맡기는 경우는 셋이다. 사용자가 지정했다. Claude 사용량 한도에 걸렸다. 같은 묶음에서 병렬 자리가 더 필요하다.
+- 프로젝트 `CLAUDE.md`의 `## 0`에 `codex: 사용 안 함`이 있거나 사용자가 쓰지 말라고 하면 쓰지 않는다. Codex에 맡기면 저장소 내용이 다른 서비스로 나간다.
+
+## 5. Codex 작업자 실행
+
+Codex는 Claude 스킬과 훅을 쓰지 않는다. 그래서 지시문에 읽을 파일을 적어 주고, 격리와 확인은 아래 절차로 대신한다.
+
+1. **지시문과 보고 파일은 저장소 밖에 둔다**(`$TMPDIR/claude-coordinator/<feature>/`). 저장소 안에 두면 작업 공간이 바뀌어 검증 근거가 낡는다.
+2. **지시문에 넣을 것**: TASK ID와 목적, 계획·`tasks.json`의 절대 경로, 그 태스크의 `touches`와 `checks`, 읽고 따를 파일(프로젝트 `CLAUDE.md`, `~/.claude/skills/implement-plan/references/verification.md`, `~/.claude/skills/clean-architecture/SKILL.md`), `touches` 밖은 고치지 말 것, 커밋하지 말 것(스크립트가 한다), 보고 형식.
+3. **구현**은 격리된 git worktree에서 실행한다. 여러 개를 동시에 돌릴 때는 Bash를 백그라운드로 실행한다.
+   ```sh
+   python3 ~/.claude/skills/coordinator/scripts/coordinator.py codex --mode write --grade C --task TASK-003 --repo . \
+     --brief "$DIR/TASK-003.brief.md" --out "$DIR/TASK-003.report.md" --commit-message "feat: coupon TASK-003 정률 할인"
+   ```
+   - 스크립트가 `<repo>/.claude/worktrees/codex-…`에 worktree를 만들고, `workspace-write` 샌드박스로 Codex를 실행하고, 결과를 그 브랜치에 커밋한다. 출력 JSON에 `branch`, `commit`, `changed`가 있다.
+   - 검사에 의존성이 필요하면 `--prepare "<lockfile 고정 설치 명령>"`을 준다. worktree에는 gitignore된 파일이 없고, 샌드박스 안에서는 네트워크를 쓸 수 없다.
+4. **돌아온 뒤**는 implementer와 같다(팀 모드 4-4부터). `changed`가 `touches` 안에 있는지 확인하고, 합치고, 공식 검사는 메인 작업 공간에서 `execution.py run`으로 실행한다.
+5. **훅이 하던 확인을 한 번 한다.** 프로젝트에 아키텍처 검사나 디자인 lint가 있으면 Codex 브랜치를 합친 직후 한 번 실행한다. Claude 작업자는 편집할 때 훅이 이미 했다.
+6. **리뷰**는 저장소에서 읽기 전용으로 실행한다.
+   ```sh
+   python3 ~/.claude/skills/coordinator/scripts/coordinator.py codex --mode read --work review --repo . \
+     --brief "$DIR/review.brief.md" --out "$DIR/review.report.md"
+   ```
+   보고된 결함은 코디네이터가 코드에서 직접 확인한 것만 받아들인다(팀 모드 5).
+7. **실패하면**: 종료 코드 3은 Codex가 없다는 뜻이므로 Claude 작업자에게 맡긴다. `ok: false`면 `error`와 로그를 읽고, 한 번만 다시 시도하거나 Claude 작업자에게 넘긴다. 실패한 worktree는 내용을 확인한 뒤 지운다.
+
+## 6. 프로젝트를 시작할 때
+
+1. 팀 모드의 준비를 한다(커밋이 있는 git 저장소, `worktree.baseRef: head`, `.gitignore`의 `.claude/worktrees/`).
+2. 프로젝트 `CLAUDE.md`의 `## 0`에 `coordinator: 사용 — worktree.baseRef head`를 기록한다. 이 기록은 팀 모드의 `team-mode: 사용`을 대신한다.
+3. 저장소 루트에 `AGENTS.md`가 없으면 한 줄짜리를 만든다: "이 저장소의 규칙은 `CLAUDE.md`에 있다. 작업 전에 읽는다." Codex는 `AGENTS.md`를 읽는다. 이미 있으면 건드리지 않는다.
+4. 프로젝트 전용 등급표(`.claude/grades.json`)는 사용자가 요청할 때만 만든다. 공용 표를 복사해 고치고 `coordinator.py check --root .`로 확인한다.
+
+## 7. 보고
+
+작업을 맡기기 전에 배정표를 보여 준다.
+
+| 작업 | 등급 | 맡는 쪽 | 모델·추론 강도 | 기본값과 다르면 이유 |
+| --- | --- | --- | --- | --- |
+
+- 같이 띄우는 작업은 묶어서 표시한다.
+- 최종 보고에는 product-workflow 4절의 내용에 더해, 어떤 작업을 어느 도구와 모델이 했는지, 병렬로 한 것, 도중에 등급을 바꾼 것과 이유를 적는다.
+- 작업자 보고의 "통과"는 근거가 아니다. 공식 근거는 메인 작업 공간의 `execution.py run`뿐이다.

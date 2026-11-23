@@ -130,8 +130,15 @@ def read_manifest(path):
     for task in data.get("tasks", []):
         tasks[task["id"]] = {"depends_on": list(task.get("depends_on", [])), "checks": list(task.get("checks", [])),
                              "touches": task.get("touches"), "kind": task.get("kind"),
-                             "definition": hashlib.sha256(json.dumps(task, sort_keys=True, ensure_ascii=False).encode()).hexdigest()}
+                             "definition": definition_hash(task)}
     return tasks
+
+
+def definition_hash(task):
+    """Hash of what the task must deliver and how it is checked. `grade` only says which model does the work,
+    so changing it must not invalidate evidence."""
+    stable = {key: value for key, value in task.items() if key != "grade"}
+    return hashlib.sha256(json.dumps(stable, sort_keys=True, ensure_ascii=False).encode()).hexdigest()
 
 
 def plan_fields(task):

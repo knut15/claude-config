@@ -29,6 +29,7 @@
       ],
       "depends_on": [],
       "kind": "state",
+      "grade": "C",
       "touches": [
         "REPLACE_WITH_PATHS_THIS_TASK_CREATES_OR_EDITS"
       ],

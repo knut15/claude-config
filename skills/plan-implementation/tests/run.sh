@@ -88,6 +88,10 @@ base; m 'd["tasks"][1]["kind"]="state"; d["tasks"][1]["checks"]=[]'; t "state ta
 base; m 'd["tasks"][1]["kind"]="architecture"'; t "kind with checks" 0 '"valid": true'
 base; m 'd["tasks"][1]["kind"]="visual"'; t "unknown kind" 1 'kind must be one of: ui, state, architecture'
 base; m 'd["version"]=2; [t.pop("checks") for t in d["tasks"]]; d["tasks"][1]["kind"]="ui"'; t "kind needs v3" 1 'unknown fields: kind'
+# grade: which model grade the coordinator gives the task
+base; m 'd["tasks"][0]["grade"]="A"; d["tasks"][1]["grade"]="C"'; t "grade A-D accepted" 0 '"valid": true'
+base; m 'd["tasks"][0]["grade"]="S"'; t "unknown grade" 1 'grade must be one of: A, B, C, D'
+base; m 'd["version"]=2; [t.pop("checks") for t in d["tasks"]]; d["tasks"][1]["grade"]="B"'; t "grade needs v3" 1 'unknown fields: grade'
 # warnings that keep re-verification small
 base; t "missing touches -> warning (not for last tasks)" 0 'no touches, so evidence goes stale[^"]*: TASK-001"'
 base; m 'd["tasks"][0]["touches"]=["src/a/**"]'; nt "only last tasks lack touches -> no warning" 'no touches'

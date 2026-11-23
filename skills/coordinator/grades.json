@@ -1,0 +1,45 @@
+{
+  "version": 1,
+  "grades": {
+    "A": {
+      "when": "구조를 결정하는 작업. 고성능 모델이 필요하다",
+      "candidates": [
+        {"engine": "claude", "model": "fable", "effort": "xhigh"},
+        {"engine": "claude", "model": "opus", "effort": "max"},
+        {"engine": "codex", "model": "gpt-6.2-astra", "effort": "xhigh"}
+      ]
+    },
+    "B": {
+      "when": "설계가 필요하거나, 원인이 불명확하거나, 위험이 큰 작업",
+      "candidates": [
+        {"engine": "claude", "model": "fable", "effort": "high"},
+        {"engine": "claude", "model": "opus", "effort": "xhigh"},
+        {"engine": "codex", "model": "gpt-6.2-astra", "effort": "high"}
+      ]
+    },
+    "C": {
+      "when": "수정 범위나 완료 조건이 정해진 작업",
+      "candidates": [
+        {"engine": "claude", "model": "opus", "effort": "high"},
+        {"engine": "codex", "model": "gpt-6.2-sol", "effort": "high"},
+        {"engine": "claude", "model": "sonnet", "effort": "high"}
+      ]
+    },
+    "D": {
+      "when": "기존 자료를 살펴보고 요약·정리하는 단순 작업",
+      "candidates": [
+        {"engine": "claude", "model": "sonnet", "effort": "medium"},
+        {"engine": "codex", "model": "gpt-6-luna", "effort": "high"}
+      ]
+    }
+  },
+  "work": {
+    "structure": {"grade": "A", "what": "새 프로젝트의 구조, 기술 선택, 데이터 모델, 계층 설계"},
+    "plan": {"grade": "B", "what": "기능 계획과 태스크 분해"},
+    "design": {"grade": "B", "what": "디자인 계약과 화면 명세"},
+    "investigate": {"grade": "B", "what": "원인이 불명확한 버그 조사"},
+    "review": {"grade": "B", "what": "구현 리뷰"},
+    "implement": {"grade": "C", "what": "계획된 태스크 구현"},
+    "explore": {"grade": "D", "what": "코드 탐색, 요약, 기록 정리"}
+  }
+}
