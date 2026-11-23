@@ -171,5 +171,56 @@ t "...first record fresh after sweep"      0 '"stale_verified_tasks": \[\]'     
 t "...second record fresh after sweep"     0 '"valid": true'                      X check $E2 --strict-fresh
 t "...stop hook clean after sweep"         0 '^clean$'                             sh -c "out=\$(printf '{\"session_id\":\"t5\",\"cwd\":\"%s\"}' '$PWD' | sh '$GUARD' stop); [ -z \"\$out\" ] && echo clean || echo \"\$out\""
 
+# --- run cache: a command that already passed on byte-identical content is not run again (failures always rerun)
+E3=docs/plans/cache.execution.json
+X init $E3 --manifest docs/plans/cart.tasks.json >/dev/null
+t "run reuses a pass from a sibling record" 0 'PASS \(reused: (cart|second)\.execution\.json#[0-9]+\)' X run $E3 TASK-001 --label lint
+t "--no-cache runs the command"            0 'PASS$'                                X run $E3 TASK-001 --label lint --no-cache
+t "...the next run reuses its own pass"    0 'PASS \(reused: cache\.execution\.json#2\)' X run $E3 TASK-001 --label lint
+echo "# cache tweak" >> src/cart.py
+t "content change -> runs again"           0 'PASS$'                                X run $E3 TASK-001 --label lint
+t "a failure is never reused (first)"      1 'FAIL \(exit 1\)'                      X run $E3 TASK-003 --label unit
+t "a failure is never reused (again)"      1 'FAIL \(exit 1\)'                      X run $E3 TASK-003 --label unit
+git checkout -q -- src/cart.py
+# --- records stay small: one evidence per (task, label); older runs survive as counters; their logs are removed
+ev() { python3 -c "import json,sys; d=json.load(open('$E3')); e=[x for x in d['evidence'] if (x['task'],x['label'])==(sys.argv[1],sys.argv[2])]; print(len(e), e[0]['id'], e[0].get('runs'), e[0].get('failed_runs'))" "$@"; }
+t "one evidence per check, real runs counted" 0 '^1 4 2 0$'                         ev TASK-001 lint
+t "failed runs are counted, not hidden"    0 '^1 6 2 2$'                            ev TASK-003 unit
+t "logs of dropped evidence are removed"   0 '^0004-TASK-001.log 0006-TASK-003.log$' sh -c "ls docs/plans/cache.execution.logs | tr '\n' ' ' | sed 's/ $//'"
+t "ids keep counting after dropping"       0 'evidence #7 '                         X run $E3 TASK-001 --label unit
+
+# --- scope: a task with `touches` goes stale only when those files change; a kind "ui" task needs no checks
+python3 - <<'PY'
+import json
+d = json.load(open('docs/plans/cart.tasks.json')); T = {t["id"]: t for t in d["tasks"]}
+T["TASK-001"]["touches"] = ["src/cart.py", "tests/test_cart.py"]
+T["TASK-002"]["touches"] = ["./tests/Test_Qty.py", "src/qty/**"]
+T["TASK-003"].update(kind="ui", checks=[], touches=["src/ui/**"])
+json.dump(d, open('docs/plans/scoped.tasks.json', 'w'), ensure_ascii=False, indent=1)
+PY
+E4=docs/plans/scoped.execution.json
+t "init: plan with touches and a ui task"  0 'Initialized .* 3 tasks \(all pending\)\.$' X init $E4 --manifest docs/plans/scoped.tasks.json
+X run $E4 TASK-001 --label unit >/dev/null; X run $E4 TASK-001 --label lint >/dev/null
+t "scoped task verified"                   0 'TASK-001 -> verified'                 X status $E4 TASK-001 verified
+X run $E4 TASK-002 >/dev/null; X status $E4 TASK-002 verified >/dev/null
+mkdir -p src/ui && echo "x = 1" > src/ui/banner.py && echo "# unrelated" >> docs/prd-notes.md
+t "edit outside touches keeps evidence fresh" 0 '"stale_verified_tasks": \[\]'      X check $E4 --strict-fresh
+t "ui task has nothing to run"             1 'nothing to run'                       X run $E4 TASK-003
+t "ui task verified without evidence"      0 'TASK-003 -> verified'                 X status $E4 TASK-003 verified
+t "final passes with a ui task"            0 '"valid": true'                        X check $E4 --final
+echo "# scoped tweak" >> tests/test_qty.py
+t "edit inside touches -> that task is stale" 1 "TASK-002 'unit' evidence is stale: files in its touches" X check $E4 --strict-fresh
+t "...and only that task"                  0 "^\['TASK-002'\]$"                     sh -c "python3 '$TOOL' check $E4 | python3 -c 'import json,sys; print(json.load(sys.stdin)[\"stale_verified_tasks\"])'"
+t "dependent of a fresh task still verifies" 0 'TASK-003 -> verified'               X status $E4 TASK-003 verified
+X run $E4 TASK-002 >/dev/null
+t "rerunning that task alone -> all fresh" 0 '"valid": true'                        X check $E4 --strict-fresh
+python3 - <<'PY'
+import json
+p = 'docs/plans/scoped.tasks.json'; d = json.load(open(p)); T = {t["id"]: t for t in d["tasks"]}
+T["TASK-003"].pop("kind"); json.dump(d, open(p, 'w'), ensure_ascii=False, indent=1)
+PY
+t "dropping kind ui without checks is refused" 1 'must be a non-empty array'        X sync $E4
+git checkout -q -- tests/test_qty.py; rm -rf src/ui docs/prd-notes.md
+
 echo "== OK=$ok WRONG=$bad"
 [ "$bad" = 0 ]

@@ -30,6 +30,10 @@ MIN_LENGTH = {"title": 3, "completion_criteria": 6, "verification": 6, "question
 CHECK_LABEL = re.compile(r"[a-z0-9][a-z0-9._-]*")
 TRIVIAL_COMMAND = re.compile(r"^\s*(true|false|:|exit(\s+\d+)?|echo\b.*|printf\b.*|sleep\b.*|cat\b.*|ls\b.*|pwd)\s*$")
 MASKING_COMMAND = re.compile(r"\|\|\s*(true|:|exit\s+0|echo\b)|;\s*(true|:|exit\s+0)\s*$|\bset\s+\+e\b|--passWithNoTests|--pass-with-no-tests|--exit-zero|--no-fail")
+# How much a task must be verified: "ui" (screen/design only) may have no checks; the others need at least one.
+KINDS = ("ui", "state", "architecture")
+# A require_output that pins an exact count ("228 passed") breaks as soon as a later task adds a test.
+PINNED_COUNT = re.compile(r"(?<![\[\\{\d])\d{2,}\s*(passed|tests?|total|specs?|examples?)\b")
 
 
 def section_text(markdown, task_id):
@@ -192,9 +196,9 @@ def validate(manifest_path, plan_path=None):
     task_fields = {"id", "title", "requirements", "acceptance_criteria", "depends_on",
                    "completion_criteria", "verification"} | ({"checks"} if version >= 3 else set())
 
-    def checks(value, label):
-        if not isinstance(value, list) or not value:
-            errors.append(label + " must be a non-empty array of {label, command} objects")
+    def checks(value, label, may_be_empty=False):
+        if not isinstance(value, list) or not (value or may_be_empty):
+            errors.append(label + " must be a non-empty array of {label, command} objects (only a kind \"ui\" task may have none)")
             return
         seen = set()
         for index, check in enumerate(value):
@@ -233,11 +237,16 @@ def validate(manifest_path, plan_path=None):
                     re.compile(pattern)
                 except re.error as exc:
                     errors.append(item + ".require_output is not a valid regex: " + str(exc))
+                if PINNED_COUNT.search(pattern):
+                    warnings.append(item + ".require_output pins an exact count and will fail when tests are added; "
+                                    "match any non-zero count instead, e.g. [1-9][0-9]* passed")
 
     for index, task in enumerate(data["tasks"]):
         label = "tasks[{}]".format(index)
-        if not object_fields(task, task_fields, label, {"touches"} if version >= 3 else frozenset()):
+        if not object_fields(task, task_fields, label, {"touches", "kind"} if version >= 3 else frozenset()):
             continue
+        if "kind" in task and task["kind"] not in KINDS:
+            errors.append(label + ".kind must be one of: " + ", ".join(KINDS))
         identifier = text(task["id"], label + ".id")
         meaningful(text(task["title"], label + ".title"), "title", label + ".title")
         for field in ("requirements", "acceptance_criteria", "depends_on", "completion_criteria", "verification"):
@@ -247,7 +256,7 @@ def validate(manifest_path, plan_path=None):
                 for item in items:
                     meaningful(item, field, label + "." + field + " item")
         if version >= 3:
-            checks(task["checks"], label + ".checks")
+            checks(task["checks"], label + ".checks", task.get("kind") == "ui")
         if "touches" in task:
             for item in text_list(task["touches"], label + ".touches", True):
                 if item and (item.startswith("/") or ".." in Path(item).parts):
@@ -365,6 +374,10 @@ def validate(manifest_path, plan_path=None):
         return result
 
 
+    unscoped = [identifier for identifier in order if version >= 3 and not tasks[identifier].get("touches")]
+    if unscoped:
+        warnings.append("no touches, so evidence goes stale on any workspace change (list the paths each task creates "
+                        "or edits to re-verify only what changed): " + ", ".join(unscoped))
     blocked_tasks = set(task for blocked in blockers.values() for task in blocked)
     queue = deque(blocked_tasks)
     while queue:

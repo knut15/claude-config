@@ -81,5 +81,17 @@ base; m 'd["tasks"][1]["touches"]=[]'; t "empty touches" 1 'touches must not be 
 base; m 'd["tasks"][1]["touches"]=["../x"]'; t "touches escapes root" 1 'touches must be workspace-relative'
 base; m 'd["version"]=2; [t.pop("checks") for t in d["tasks"]]; d["tasks"][1]["touches"]=["src/a.ts"]'; t "touches needs v3" 1 'unknown fields: touches'
 base; m 'd["tasks"][1]["touches"]=["src/b.ts"]; d["tasks"][2]["touches"]=["src/c.ts"]; d["blockers"]=[{"id":"Q-1","question":"쿠폰 중복 적용 정책은?","tasks":["TASK-003"]}]'; t "blocked task not offered for parallel" 0 '"parallel_groups": \[\]'
+# kind: how much a task must be verified. Only a screen/design-only ("ui") task may have no checks.
+nt() { name=$1; pat=$2; out=$(python3 $V $J --plan "$PLAN" 2>&1); if echo "$out" | grep -Eq -- "$pat"; then r=WRONG; bad=$((bad+1)); echo "$out" | head -12; else r=OK; ok=$((ok+1)); fi; printf '%-5s %-42s\n' $r "$name"; }
+base; m 'd["tasks"][1]["kind"]="ui"; d["tasks"][1]["checks"]=[]'; t "ui task may have no checks" 0 '"valid": true'
+base; m 'd["tasks"][1]["kind"]="state"; d["tasks"][1]["checks"]=[]'; t "state task still needs checks" 1 'must be a non-empty array'
+base; m 'd["tasks"][1]["kind"]="architecture"'; t "kind with checks" 0 '"valid": true'
+base; m 'd["tasks"][1]["kind"]="visual"'; t "unknown kind" 1 'kind must be one of: ui, state, architecture'
+base; m 'd["version"]=2; [t.pop("checks") for t in d["tasks"]]; d["tasks"][1]["kind"]="ui"'; t "kind needs v3" 1 'unknown fields: kind'
+# warnings that keep re-verification small
+base; t "missing touches -> warning" 0 'no touches, so evidence goes stale.*TASK-001, TASK-002, TASK-003'
+base; m 'd["tasks"][0]["touches"]=["src/a/**"]; d["tasks"][1]["touches"]=["src/b/**"]; d["tasks"][2]["touches"]=["src/c/**"]'; nt "all tasks scoped -> no touches warning" 'no touches'
+base; m 'd["tasks"][0]["checks"][0]["require_output"]="Tests:\\s+228 passed, 228 total"'; t "pinned test count -> warning" 0 'pins an exact count'
+base; nt "non-zero count pattern -> no pin warning" 'pins an exact count'
 echo "== OK=$ok WRONG=$bad"
 [ "$bad" = 0 ]

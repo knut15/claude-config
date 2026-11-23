@@ -3,17 +3,25 @@
 
 Subcommands:
   init   <exec.json> --manifest <plan.tasks.json> [--root DIR] [--exclude PATH ...]
-  run    <exec.json> <TASK-ID> --label L      (runs the plan's tasks[].checks command for L)
+  run    <exec.json> <TASK-ID> --label L [--no-cache]   (runs the plan's tasks[].checks command for L)
   status <exec.json> <TASK-ID> <status> [--note TEXT]
   sync   <exec.json>
   check  <exec.json> [--strict-fresh] [--final] [--scope TASK-ID ...]
-  sweep  [--root DIR]   daily re-verification of every record (identical commands on identical content run once)
+  sweep  [--root DIR] [--no-cache]   re-verification of every record
 
 Required checks and their commands come from the plan (version 3 tasks[].checks), not from the executor:
 weakening a check means editing the plan, which changes its hash and forces re-validation and sync.
 Evidence is recorded by actually running the command; it is never typed in by hand.
-A task becomes `verified` only when its latest evidence for every planned check passed at the current workspace state
-and all of its dependencies are verified. Python 3 standard library only.
+A task becomes `verified` only when its latest evidence for every planned check passed and is still current, and all
+of its dependencies are verified. Python 3 standard library only.
+
+Keeping verification small:
+  - cache: a command that already passed on byte-identical workspace content (in this record or another record of
+    the same workspace) is not run again; its result is recorded as reused. Failures are never reused.
+  - scope: a task that declares `touches` in the plan goes stale only when a file under those paths changes.
+    A task without `touches` goes stale on any workspace change.
+  - kind "ui": a task the plan marks as screen/design-only may have no checks and is verified without evidence.
+  - records: only the latest evidence per (task, label) is kept; earlier runs survive as `runs`/`failed_runs` counts.
 """
 
 import argparse
@@ -50,8 +58,53 @@ def load(path):
     return json.loads(Path(path).read_text(encoding="utf-8"))
 
 
+def run_counts(item):
+    """(real runs, failed runs) an evidence item stands for; a reused result is not a run."""
+    return (item.get("runs", 0 if item.get("reused_from") else 1),
+            item.get("failed_runs", 0 if item["passed"] or item.get("reused_from") else 1))
+
+
+def compact(path, data):
+    """Keep the latest evidence per (task, label) and drop the logs of the rest.
+
+    The latest run is what every verdict uses; older runs only made the record grow. They survive as counters.
+    """
+    kept = {}
+    for item in data.get("evidence", []):
+        key = (item["task"], item["label"])
+        older = kept.pop(key, None)  # re-insert so the list stays ordered by the latest run
+        if older is not None:
+            runs, failed = (a + b for a, b in zip(run_counts(older), run_counts(item)))
+            item.update(runs=runs, failed_runs=failed)
+        kept[key] = item
+    if len(kept) == len(data.get("evidence", [])):
+        return
+    data["evidence_seq"] = next_seq(data) - 1  # ids keep counting up after older items are dropped
+    data["evidence"] = list(kept.values())
+    logs = logs_dir(path)
+    if logs.is_dir():
+        used = {Path(item["log"]).name for item in data["evidence"] if item.get("log")}
+        for log in logs.glob("*.log"):
+            if log.name not in used:
+                try:
+                    log.unlink()
+                except OSError:
+                    pass
+
+
+def next_seq(data):
+    return max([data.get("evidence_seq", 0), len(data.get("evidence", []))]
+               + [item.get("id", 0) for item in data.get("evidence", [])]) + 1
+
+
+def logs_dir(exec_path):
+    path = Path(exec_path).resolve()
+    return path.parent / (path.name.replace(".json", "") + ".logs")
+
+
 def save(path, data):
     path = Path(path)
+    compact(path, data)
     tmp = path.with_suffix(path.suffix + ".tmp")
     tmp.write_text(json.dumps(data, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     tmp.replace(path)
@@ -73,8 +126,14 @@ def read_manifest(path):
     tasks = {}
     for task in data.get("tasks", []):
         tasks[task["id"]] = {"depends_on": list(task.get("depends_on", [])), "checks": list(task.get("checks", [])),
+                             "touches": task.get("touches"), "kind": task.get("kind"),
                              "definition": hashlib.sha256(json.dumps(task, sort_keys=True, ensure_ascii=False).encode()).hexdigest()}
     return tasks
+
+
+def plan_fields(task):
+    """Optional plan fields copied into the record (absent when the plan does not set them)."""
+    return {key: task[key] for key in ("touches", "kind") if task.get(key)}
 
 
 VALIDATOR = Path(__file__).resolve().parents[2] / "plan-implementation" / "scripts" / "validate_plan.py"
@@ -97,10 +156,14 @@ def git(root, *args):
     return subprocess.run(["git", "-C", str(root), *args], capture_output=True, check=False)
 
 
-def fingerprint(root, excludes):
-    """Hash of the workspace content that verification depends on (excluding plan/execution records)."""
+def snapshot(root, excludes):
+    """(mode, [(hashed bytes, path relative to root)]) of the workspace content that verification depends on.
+
+    Excludes plan/execution records. The hashed bytes are exactly what the whole-workspace fingerprint has always
+    fed to SHA-256, so existing evidence keeps matching.
+    """
     root = Path(root)
-    digest = hashlib.sha256()
+    entries = []
     inside = git(root, "rev-parse", "--is-inside-work-tree")
     if inside.returncode == 0 and inside.stdout.strip() == b"true":
         # Hash working-tree content only (tracked + untracked-not-ignored files), never the commit id:
@@ -108,15 +171,17 @@ def fingerprint(root, excludes):
         top = Path(git(root, "rev-parse", "--show-toplevel").stdout.decode().strip())
         specs = ["--", str(root)] + [":(exclude)" + str((root / e).resolve()) for e in excludes]
         names = git(top, "ls-files", "--cached", "--others", "--exclude-standard", "-z", *specs).stdout.split(b"\0")
+        base = os.path.relpath(root.resolve(), top.resolve())
         # .claude/worktrees/ holds team-mode implementer worktrees: separate checkouts, not this workspace's content.
         for name in sorted(set(n for n in names if n and not CACHE_DIRS.intersection(n.decode().split("/"))
                                and not n.startswith(b".claude/worktrees/"))):
             file = top / name.decode()
+            relative = name.decode() if base == "." else os.path.relpath(name.decode(), base)
             if file.is_file():
-                digest.update(b"FILE:" + name + b":" + hashlib.sha256(file.read_bytes()).digest())
+                entries.append((b"FILE:" + name + b":" + hashlib.sha256(file.read_bytes()).digest(), relative))
             else:
-                digest.update(b"MISSING:" + name)
-        return "git:" + digest.hexdigest()
+                entries.append((b"MISSING:" + name, relative))
+        return "git", entries
     excluded = [(root / e).resolve() for e in excludes]
     for dirpath, dirnames, filenames in os.walk(root):
         current = Path(dirpath).resolve()
@@ -126,13 +191,92 @@ def fingerprint(root, excludes):
             file = current / name
             if any(file == x or x in file.parents for x in excluded):
                 continue
-            digest.update(str(file.relative_to(root.resolve())).encode() + b":" + hashlib.sha256(file.read_bytes()).digest())
-    return "files:" + digest.hexdigest()
+            relative = str(file.relative_to(root.resolve()))
+            entries.append((relative.encode() + b":" + hashlib.sha256(file.read_bytes()).digest(), relative))
+    return "files", entries
 
 
-def current_fingerprint(exec_path, data):
-    root = resolve(exec_path, data["workspace"]["root"])
-    return fingerprint(root, data["workspace"]["exclude"] + sibling_record_excludes(root, exec_path))
+def glob_regex(pattern):
+    """Regex source for one `touches` glob: `**` crosses folders, `*` and `?` do not, `[..]` and `{a,b}` as usual."""
+    out, index = "", 0
+    while index < len(pattern):
+        char = pattern[index]
+        if pattern.startswith("**", index):
+            index += 2
+            if pattern.startswith("/", index):
+                index += 1
+                out += "(?:.*/)?"
+            else:
+                out += ".*"
+            continue
+        close = pattern.find("]", index + 2) if char == "[" else pattern.find("}", index) if char == "{" else -1
+        if char == "*":
+            out += "[^/]*"
+        elif char == "?":
+            out += "[^/]"
+        elif char == "[" and close > 0:
+            body = pattern[index + 1:close]
+            out += "[" + ("^" + body[1:] if body[:1] == "!" else body).replace("\\", "\\\\") + "]"
+            index = close
+        elif char == "{" and close > 0:
+            out += "(?:" + "|".join(glob_regex(part) for part in pattern[index + 1:close].split(",")) + ")"
+            index = close
+        else:
+            out += re.escape(char)
+        index += 1
+    return out
+
+
+def touch_matcher(patterns):
+    """Whether a workspace-relative path is in a task's `touches`: under a listed path, or matched by a listed glob.
+
+    Same reading as the plan validator: `./` and repeated `/` are ignored, letter case is folded, `.` is everything.
+    A glob also covers everything below a folder it matches, so the scope errs on the wide side.
+    """
+    sources = []
+    for pattern in patterns:
+        clean = "/".join(part for part in pattern.split("/") if part not in ("", ".")).casefold()
+        sources.append(glob_regex(clean) if clean else ".*")
+    compiled = re.compile("(?:" + "|".join(sources) + ")(?:/.*)?$") if sources else None
+    return lambda path: bool(compiled and compiled.match(path.replace(os.sep, "/").casefold()))
+
+
+def digest(snap, touches=None):
+    """Fingerprint of a snapshot: all of it, or only the files in `touches`."""
+    mode, entries = snap
+    matches = touch_matcher(touches) if touches else None
+    sha = hashlib.sha256()
+    for token, relative in entries:
+        if matches is None or matches(relative):
+            sha.update(token)
+    return mode + ":" + sha.hexdigest()
+
+
+def fingerprint(root, excludes):
+    """Hash of the workspace content that verification depends on (excluding plan/execution records)."""
+    return digest(snapshot(root, excludes))
+
+
+class Freshness:
+    """The workspace as it is now: its whole fingerprint, and the fingerprint of any task's `touches` scope."""
+
+    def __init__(self, exec_path, data):
+        root = resolve(exec_path, data["workspace"]["root"])
+        self.snap = snapshot(root, data["workspace"]["exclude"] + sibling_record_excludes(root, exec_path))
+        self.full = digest(self.snap)
+        self.scopes = {}
+
+    def scope(self, touches):
+        key = tuple(touches)
+        if key not in self.scopes:
+            self.scopes[key] = digest(self.snap, touches)
+        return self.scopes[key]
+
+    def stale(self, record, item):
+        """Evidence of a task with `touches` is stale when those files changed; otherwise when anything changed."""
+        if record.get("touches") and item.get("scope_fingerprint"):
+            return item["scope_fingerprint"] != self.scope(record["touches"])
+        return item["fingerprint"] != self.full
 
 
 def _looks_like(path, keys):
@@ -143,13 +287,8 @@ def _looks_like(path, keys):
     return data if isinstance(data, dict) and all(k in data for k in keys) else None
 
 
-def sibling_record_excludes(root, own):
-    """Files owned by OTHER execution records in the same workspace (record, temp file, logs, summaries, their plan JSON).
-
-    Without this, recording evidence in one feature's record changes the workspace hash of every other record,
-    so two workflows in one repository keep marking each other's evidence stale. Only files that actually are
-    execution records (and the task manifests they point to) are excluded; product files are never matched by name.
-    """
+def sibling_records(root, own):
+    """[(path, record)] of the OTHER execution records in the same workspace (by content, never by name alone)."""
     root, own = Path(root).resolve(), Path(own).resolve()
     inside = git(root, "rev-parse", "--is-inside-work-tree")
     if inside.returncode == 0 and inside.stdout.strip() == b"true":
@@ -160,13 +299,26 @@ def sibling_record_excludes(root, own):
         for dirpath, dirnames, filenames in os.walk(root):
             dirnames[:] = [d for d in dirnames if d not in SKIP_DIRS]
             candidates += [Path(dirpath) / f for f in filenames if f.endswith(".execution.json")]
-    result = []
+    found = []
     for path in sorted(p.resolve() for p in candidates):
         if path == own or not path.is_file():
             continue
         record = _looks_like(path, ("workspace", "tasks", "plan"))
-        if record is None:
-            continue
+        if record is not None:
+            found.append((path, record))
+    return found
+
+
+def sibling_record_excludes(root, own):
+    """Files owned by OTHER execution records in the same workspace (record, temp file, logs, summaries, their plan JSON).
+
+    Without this, recording evidence in one feature's record changes the workspace hash of every other record,
+    so two workflows in one repository keep marking each other's evidence stale. Only files that actually are
+    execution records (and the task manifests they point to) are excluded; product files are never matched by name.
+    """
+    root = Path(root).resolve()
+    result = []
+    for path, record in sibling_records(root, own):
         manifest = path
         try:
             candidate = resolve(path, record["plan"]["manifest"])
@@ -228,17 +380,37 @@ def latest_by_label(data, task):
     return latest
 
 
+def reusable(exec_path, data, root, command, cwd, require_output, workspace):
+    """Label of a passing run of the same command on byte-identical workspace content, here or in a sibling record."""
+    own = Path(exec_path).resolve()
+    sources = [(own, data)]
+    for path, record in sibling_records(root, own):
+        try:
+            same_root = resolve(path, record["workspace"]["root"]) == root
+        except (KeyError, TypeError):
+            same_root = False
+        if same_root and isinstance(record.get("evidence"), list):
+            sources.append((path, record))
+    for path, record in sources:
+        for item in reversed(record["evidence"]):
+            if (item.get("passed") and item.get("command") == command and item.get("fingerprint") == workspace
+                    and (item.get("require_output") or "") == (require_output or "")
+                    and (root / item.get("cwd", ".")).resolve() == cwd):
+                return item.get("reused_from") or "{}#{}".format(path.name, item.get("id"))
+    return None
+
+
 def task_problems(data, task, fresh):
-    """Why `task` may not be verified right now (empty list = ok)."""
+    """Why `task` may not be verified right now (empty list = ok). `fresh` is a Freshness, or None to skip staleness."""
     problems = []
     record = data["tasks"][task]
     labels = required(record)
-    if not labels:
+    if not labels and record.get("kind") != "ui":
         problems.append(task + " has no executable checks in the plan; add tasks[].checks (plan version 3), re-validate, then sync")
     if data["workspace"].get("exclusion_policy") not in COMPATIBLE_POLICIES:
         problems.append("Legacy folder exclusions may hide source changes; run sync and rerun checks")
     latest = latest_by_label(data, task)
-    if not latest:
+    if labels and not latest:
         problems.append(task + " has no recorded evidence")
     for label in labels:
         if label not in latest:
@@ -252,8 +424,9 @@ def task_problems(data, task, fresh):
             problems.append("{} '{}' evidence is stale: required checks changed or were not recorded".format(task, label))
         if not item["passed"]:
             problems.append("{} latest '{}' run failed ({})".format(task, label, item["result"]))
-        elif fresh is not None and item["fingerprint"] != fresh:
-            problems.append("{} '{}' evidence is stale: workspace changed after {}".format(task, label, item["finished_at"]))
+        elif fresh is not None and fresh.stale(record, item):
+            what = "files in its touches" if record.get("touches") and item.get("scope_fingerprint") else "workspace"
+            problems.append("{} '{}' evidence is stale: {} changed after {}".format(task, label, what, item["finished_at"]))
     for dep in data["tasks"][task]["depends_on"]:
         if data["tasks"].get(dep, {}).get("status") != "verified":
             problems.append("{} depends on {} which is not verified".format(task, dep))
@@ -280,14 +453,14 @@ def cmd_init(args):
         "workspace": {"root": os.path.relpath(root, base), "exclude": excludes,
                       "user_exclude": user_excludes, "exclusion_policy": EXCLUSION_POLICY},
         "tasks": {tid: {"status": "pending", "depends_on": t["depends_on"], "definition": t["definition"],
-                        "checks": t["checks"], "note": "", "updated_at": now()} for tid, t in tasks.items()},
+                        "checks": t["checks"], **plan_fields(t), "note": "", "updated_at": now()} for tid, t in tasks.items()},
         "retired_tasks": {},
         "evidence": [],
     }
     exec_path.parent.mkdir(parents=True, exist_ok=True)
     save(exec_path, data)
     print("Initialized {} with {} tasks (all pending).".format(exec_path, len(tasks)))
-    missing = [tid for tid, t in tasks.items() if not t["checks"]]
+    missing = [tid for tid, t in tasks.items() if not t["checks"] and t["kind"] != "ui"]
     if missing:
         print("Warning: no tasks[].checks in the plan for " + ", ".join(missing) + "; they cannot be verified until the plan is migrated to version 3")
 
@@ -303,6 +476,8 @@ def cmd_run(args):
     if args.command:
         sys.exit("run takes no command: it runs the plan's tasks[].checks command for --label")
     labels = required(record)
+    if not labels and record.get("kind") == "ui":
+        sys.exit(args.task + " is a kind \"ui\" task with no planned checks: nothing to run; mark it verified when the change is done")
     if not labels:
         sys.exit(args.task + " has no executable checks in the plan; add tasks[].checks (plan version 3), re-validate, then sync")
     label = args.label or (labels[0] if len(labels) == 1 else None)
@@ -314,31 +489,44 @@ def cmd_run(args):
     require_output = check_def.get("require_output")
     root = resolve(args.execution, data["workspace"]["root"])
     cwd = (root / check_def.get("cwd", ".")).resolve()
-    logs = Path(args.execution).resolve().parent / (Path(args.execution).name.replace(".json", "") + ".logs")
-    logs.mkdir(parents=True, exist_ok=True)
-    seq = len(data["evidence"]) + 1
-    log = logs / "{:04d}-{}.log".format(seq, args.task)
-    argv = ["bash", "-o", "pipefail", "-c", command]
+    seq = next_seq(data)
     started = now()
-    before = current_fingerprint(args.execution, data)
+    state = Freshness(args.execution, data)
+    before = state.full
+
+    def record_evidence(passed, result, code, timed_out, state, log=None, source=None):
+        item = {"id": seq, "task": args.task, "label": label, "command": command, "cwd": os.path.relpath(cwd, root),
+                "started_at": started, "finished_at": now(), "exit_code": code, "timed_out": timed_out,
+                "require_output": require_output, "passed": passed, "result": result, "log": log,
+                "fingerprint": state.full, "task_definition": record["definition"], "check_policy": policy_hash(record)}
+        if source:
+            item["reused_from"] = source
+        if record.get("touches"):
+            item["scope_fingerprint"] = state.scope(record["touches"])
+        data["evidence"].append(item)
+        data["evidence_seq"] = seq
+        if not passed and record["status"] == "verified":
+            record.update(status="needs_fix", note="auto: '{}' failed after verification".format(label), updated_at=now())
+        save(args.execution, data)
+
+    # The same command on byte-identical workspace content gives the same result, so it is not run twice.
+    # A sweep also remembers failures for its own duration; across runs only a pass is reused.
     cache = getattr(args, "cache", None)
     key = (command, str(cwd), require_output or "", before)
-    if cache is not None and key in cache:
-        # sweep: the same command already ran on identical workspace content in this sweep; reuse its result
-        hit = cache[key]
-        item = {"id": seq, "task": args.task, "label": label, "command": command, "cwd": str(cwd),
-                "started_at": started, "finished_at": now(), "exit_code": hit["exit_code"], "timed_out": hit["timed_out"],
-                "require_output": require_output, "passed": hit["passed"], "result": hit["result"] + " (reused: " + hit["source"] + ")",
-                "log": os.path.relpath(hit["log"], Path(args.execution).resolve().parent), "reused_from": hit["source"],
-                "fingerprint": before, "task_definition": data["tasks"][args.task]["definition"],
-                "check_policy": policy_hash(data["tasks"][args.task])}
-        data["evidence"].append(item)
-        task = data["tasks"][args.task]
-        if not hit["passed"] and task["status"] == "verified":
-            task.update(status="needs_fix", note="auto: '{}' failed after verification".format(label), updated_at=now())
-        save(args.execution, data)
-        print("--- evidence #{} {} [{}]: {} (reused)".format(seq, args.task, label, "PASS" if hit["passed"] else "FAIL"))
+    hit = cache.get(key) if cache is not None else None
+    if hit is None and not getattr(args, "no_cache", False):
+        source = reusable(args.execution, data, root, command, cwd, require_output, before)
+        if source:
+            hit = {"passed": True, "result": "exit 0", "exit_code": 0, "timed_out": False, "source": source}
+    if hit is not None:
+        record_evidence(hit["passed"], hit["result"] + " (reused: " + hit["source"] + ")", hit["exit_code"],
+                        hit["timed_out"], state, source=hit["source"])
+        print("--- evidence #{} {} [{}]: {} (reused: {})".format(seq, args.task, label, "PASS" if hit["passed"] else "FAIL", hit["source"]))
         return 0 if hit["passed"] else 1
+    logs = logs_dir(args.execution)
+    logs.mkdir(parents=True, exist_ok=True)
+    log = logs / "{:04d}-{}.log".format(seq, args.task)
+    argv = ["bash", "-o", "pipefail", "-c", command]
     timed_out = False
     with open(log, "wb") as out:
         try:
@@ -351,27 +539,17 @@ def cmd_run(args):
             code = 127
     text = log.read_text(encoding="utf-8", errors="replace")
     missing_output = bool(require_output) and not re.search(require_output, text, re.M)
-    after = current_fingerprint(args.execution, data)
-    changed = before != after
+    after = Freshness(args.execution, data)
+    changed = before != after.full
     passed = code == 0 and not timed_out and not missing_output and not changed
     result = "timeout after {}s".format(timeout) if timed_out else "exit {}".format(code)
     if missing_output:
         result += ", required output not found: " + require_output
     if changed:
         result += ", workspace changed during check; rerun on stable code"
-    item = {"id": seq, "task": args.task, "label": label, "command": command, "cwd": str(cwd),
-            "started_at": started, "finished_at": now(), "exit_code": code, "timed_out": timed_out,
-            "require_output": require_output, "passed": passed, "result": result,
-            "log": os.path.relpath(log, Path(args.execution).resolve().parent),
-            "fingerprint": after, "task_definition": data["tasks"][args.task]["definition"],
-            "check_policy": policy_hash(data["tasks"][args.task])}
-    data["evidence"].append(item)
-    task = data["tasks"][args.task]
-    if not passed and task["status"] == "verified":
-        task.update(status="needs_fix", note="auto: '{}' failed after verification".format(label), updated_at=now())
-    save(args.execution, data)
+    record_evidence(passed, result, code, timed_out, after, log=os.path.relpath(log, Path(args.execution).resolve().parent))
     if cache is not None and not changed:
-        cache[key] = {"passed": passed, "result": result, "exit_code": code, "timed_out": timed_out, "log": str(log),
+        cache[key] = {"passed": passed, "result": result, "exit_code": code, "timed_out": timed_out,
                       "source": "{}#{}".format(Path(args.execution).name, seq)}
     if not getattr(args, "quiet", False):
         tail = "\n".join(text.splitlines()[-40:])
@@ -387,7 +565,7 @@ def cmd_status(args):
     if args.status == "blocked" and not args.note:
         sys.exit("blocked needs --note with the blocker and the action required")
     if args.status == "verified":
-        fresh = current_fingerprint(args.execution, data)
+        fresh = Freshness(args.execution, data)
         problems = plan_errors(args.execution, data) + task_problems(data, args.task, fresh)
         pending = list(data["tasks"][args.task]["depends_on"])
         visited = {args.task}
@@ -437,11 +615,14 @@ def cmd_sync(args):
     for tid, t in tasks.items():
         if tid not in data["tasks"]:
             data["tasks"][tid] = {"status": "pending", "depends_on": t["depends_on"], "definition": t["definition"],
-                                  "checks": t["checks"], "note": "added by sync", "updated_at": now()}
+                                  "checks": t["checks"], **plan_fields(t), "note": "added by sync", "updated_at": now()}
             changes.append("added " + tid)
             continue
         rec = data["tasks"][tid]
         rec.pop("required_labels", None)
+        for field in ("touches", "kind"):
+            rec.pop(field, None)
+        rec.update(plan_fields(t))
         if rec.get("checks") != t["checks"]:
             rec.setdefault("check_history", []).append({"at": now(), "before": [c["label"] + ": " + c["command"] for c in rec.get("checks", [])],
                                                         "after": [c["label"] + ": " + c["command"] for c in t["checks"]]})
@@ -483,7 +664,7 @@ def check(exec_path, strict_fresh=False, final=False, scope=None):
             errors.append("Execution task not in plan: " + tid)
         if rec["status"] == "blocked" and not rec.get("note"):
             errors.append(tid + " is blocked without a note")
-    fresh = current_fingerprint(exec_path, data)
+    fresh = Freshness(exec_path, data)
     stale_tasks = []
     for tid, rec in data["tasks"].items():
         if rec["status"] != "verified":
@@ -556,8 +737,8 @@ def task_order(data):
 
 
 def cmd_sweep(args):
-    """Daily re-verification: rerun every planned check of every verified task in every record under root.
-    Within one sweep an identical command on identical workspace content runs once and its result is reused."""
+    """Re-verification of every record under root: every planned check of every verified task, in dependency order.
+    A command that already passed on byte-identical workspace content is reused, not run again (--no-cache runs all)."""
     root = Path(args.root or ".").resolve()
     records = find_records(root)
     if not records:
@@ -577,7 +758,8 @@ def cmd_sweep(args):
                 continue
             ok = True
             for label in required(data["tasks"][task]):
-                ns = argparse.Namespace(execution=str(rec), task=task, label=label, command=[], cache=cache, quiet=True)
+                ns = argparse.Namespace(execution=str(rec), task=task, label=label, command=[], cache=cache, quiet=True,
+                                        no_cache=args.no_cache)
                 ok = (cmd_run(ns) == 0) and ok
             if ok:
                 ns = argparse.Namespace(execution=str(rec), task=task, status="verified", note=None)
@@ -606,6 +788,7 @@ def main():
     p = sub.add_parser("init"); p.add_argument("execution"); p.add_argument("--manifest", required=True)
     p.add_argument("--root"); p.add_argument("--exclude", action="append", default=[])
     p = sub.add_parser("run"); p.add_argument("execution"); p.add_argument("task"); p.add_argument("--label")
+    p.add_argument("--no-cache", action="store_true", help="run the command even if it already passed on identical content")
     p = sub.add_parser("status"); p.add_argument("execution"); p.add_argument("task")
     p.add_argument("status", choices=STATUSES); p.add_argument("--note")
     p = sub.add_parser("require"); p.add_argument("execution"); p.add_argument("task")
@@ -614,6 +797,7 @@ def main():
     p = sub.add_parser("check"); p.add_argument("execution"); p.add_argument("--strict-fresh", action="store_true")
     p.add_argument("--final", action="store_true"); p.add_argument("--scope", nargs="*")
     p = sub.add_parser("sweep"); p.add_argument("--root")
+    p.add_argument("--no-cache", action="store_true", help="run every command once even if it already passed on identical content")
     argv = sys.argv[1:]
     command = []
     if "--" in argv:  # everything after the first -- is the command, never parsed as options
