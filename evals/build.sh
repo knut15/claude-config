@@ -11,7 +11,7 @@
 # Output: ~/.claude/evals/build/harness (regenerated each run; not tracked).
 set -euo pipefail
 SRC="$HOME/.claude"; OUT="$SRC/evals/build/harness"
-SKILLS="product-workflow write-prd plan-implementation implement-plan review-implementation clean-architecture design-quality sentry-observability eli5"
+SKILLS="coordinator product-workflow write-prd plan-implementation implement-plan review-implementation clean-architecture design-quality sentry-observability eli5"
 rm -rf "$OUT"; mkdir -p "$OUT/.claude-plugin" "$OUT/skills" "$OUT/hooks" "$OUT/agents"
 for s in $SKILLS; do rsync -a --exclude node_modules --exclude __pycache__ --exclude evals "$SRC/skills/$s" "$OUT/skills/"; done
 [ -d "$SRC/agents" ] && rsync -a "$SRC/agents/" "$OUT/agents/"

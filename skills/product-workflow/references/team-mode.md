@@ -4,7 +4,8 @@
 
 ## 켜는 조건
 
-- 사용자가 "팀 모드로", "병렬로", "팀으로 진행"처럼 요청한 경우, 또는 프로젝트 `CLAUDE.md`의 `## 0`에 `team-mode: 사용`이 있는 경우에만 쓴다. 기본은 혼자 순서대로 하는 단일 모드다.
+- 코디네이터(`coordinator` 스킬)로 들어온 기능·큰 수정은 항상 이 절차로 실행한다. 코디네이터가 팀장이다.
+- 코디네이터 없이 쓸 때는 사용자가 "팀 모드로", "병렬로", "팀으로 진행"처럼 요청한 경우, 또는 프로젝트 `CLAUDE.md`의 `## 0`에 `coordinator: 사용`이나 `team-mode: 사용`이 있는 경우에만 쓴다.
 - 작은 수정(plan gate 기준)에는 쓰지 않는다. 계획과 태스크가 없어 나눌 일이 없기 때문이다. 팀 모드로 요청받았더라도 그 이유를 알리고 바로 고친다.
 - 기능·큰 수정은 사용자가 팀 모드를 명시적으로 요청했으면 크기와 관계없이 따른다. 병렬로 할 일이 없는 단계만 단일로 진행하고, 그 사실을 보고한다.
   - 설계: 화면이 없으면 architect만 띄운다.
@@ -32,7 +33,7 @@
 1. git 저장소에 커밋이 하나 이상 있어야 한다. 서브에이전트 worktree는 커밋된 파일만 체크아웃한다.
 2. 프로젝트 `.claude/settings.json`에 `"worktree": {"baseRef": "head"}`를 넣는다. 기본값 `fresh`는 원격 기본 브랜치에서 갈라지므로, push하지 않은 PRD·계획·이전 태스크 커밋이 worktree에 없다.
 3. `.gitignore`에 `.claude/worktrees/`를 넣는다. `execution.py` 지문은 이 폴더를 무시하지만, `git status`가 지저분해지는 것을 막는다.
-4. 프로젝트 `CLAUDE.md`의 `## 0`에 `team-mode: 사용 — worktree.baseRef head`를 기록한다.
+4. 프로젝트 `CLAUDE.md`의 `## 0`에 `coordinator: 사용 — worktree.baseRef head`를 기록한다(코디네이터 없이 쓰면 `team-mode: 사용 — worktree.baseRef head`).
 5. 이 설정 변경은 문서·설정 변경으로 커밋한다. 커밋 메시지 규칙이 있으면 따른다.
 6. worktree에는 gitignore된 파일이 없다(`node_modules`, 빌드 산출물, `.env.local` 등). implementer는 검사를 돌리기 전에 worktree에서 lockfile 고정 설치(`pnpm install --frozen-lockfile`, `npm ci` 등)를 실행한다. 검사에 꼭 필요한 로컬 설정 파일은 저장소 루트의 `.worktreeinclude`에 적으면 worktree로 복사된다(gitignore 문법이고, gitignore된 파일만 대상이다). 비밀값이 든 파일을 넣을 때는 사용자 확인을 받는다.
 
@@ -67,7 +68,7 @@
    - 계획·tasks.json·디자인 명세의 메인 체크아웃 절대 경로
    - 그 태스크의 `touches`와 `checks`
    - 커밋 메시지 규칙
-   구조를 바꾸는 태스크(`kind: architecture`)는 Agent 호출의 `model`을 `opus`로 지정한다. 그 밖의 태스크는 지정하지 않는다(implementer 기본값 Sonnet).
+   모델과 추론 강도는 `coordinator` 스킬 3절의 배정 규칙대로 Agent 호출에 지정한다. Codex에 맡기는 태스크는 같은 스킬 5절의 명령으로 실행한다.
 4. 돌아오면 작업자마다 병합 전에 다음을 확인한다.
    - 보고한 브랜치가 실제로 있는지(`git worktree list`, `git branch`).
    - `git diff --name-status --no-renames HEAD...<branch>`에 나온 모든 경로가 그 태스크의 `touches` 안에 있는지. `--no-renames`를 빼면 이름을 바꾼 파일의 원래 경로(삭제)가 목록에서 빠진다.
@@ -90,6 +91,7 @@
 ### 5. 리뷰 — reviewer 둘 동시
 - 리뷰 대상은 `state`·`architecture` 태스크다. `ui` 태스크만 있는 기능은 이 단계를 건너뛰고 그 사실을 보고한다.
 - **한 메시지에서** reviewer 두 개를 띄운다. 하나는 `requirements`, 하나는 `quality` 관점이다. 구현에 참여하지 않은 작업자라서 "자기 코드 자기 리뷰" 문제를 피한다. 이것을 독립 리뷰로 기록할 수 있다.
+- 코디네이터로 진행하고 Codex를 쓸 수 있으면 `quality` 관점은 Codex에 읽기 전용으로 맡긴다(`coordinator` 스킬 5절). `requirements` 관점은 reviewer가 본다. 둘을 같은 메시지에서 시작한다.
 - reviewer를 띄우기 전에 변경을 모두 커밋하고 `git status --porcelain` 출력을 적어 둔다. reviewer가 끝나면 다시 실행해 같은지 본다. 달라졌으면 reviewer가 파일을 만들거나 고친 것이다. 어떤 파일인지 확인해 reviewer가 만든 변경만 되돌리고, 그 사실을 보고에 적는다.
 - 팀장은 각 결함을 코드에서 직접 확인한다. 확인된 범위 내 결함만 `<feature>.review.md`에 기록하고, 해당 TASK를 `needs_fix`로 바꾼다.
 - 수정은 4단계와 같은 방식으로 한다. 팀장이 직접 하거나, `touches`가 겹치지 않으면 implementer를 병렬로 띄운다. 그 뒤 메인에서 재검증한다.
@@ -107,6 +109,5 @@
 - 작업자 보고의 "통과"를 근거로 쓰지 않는다. 공식 근거는 메인 작업 공간의 `execution.py run`뿐이다.
 - 병렬 묶음을 합치면 작업 공간 지문이 바뀐다. 그래서 묶음의 검사는 반드시 병합 **뒤에** 돌린다.
 - 비용이 단일 모드보다 크다. 작업자마다 스킬 문서를 다시 읽기 때문이다. 묶음 크기는 3 이하로 둔다.
-- 모델은 역할마다 다르고 `~/.claude/agents/*.md`의 `model`·`effort`가 정한다: architect는 Fable(xhigh), designer와 reviewer는 Opus 5.5(high), implementer는 Sonnet(high)이다. 팀장은 세션 모델(Fable)이다.
-- 팀장은 `implement-plan`과 `review-implementation`을 Skill 도구로 부르지 않는다. 이 두 스킬은 부르는 순간 그 턴의 모델을 구현용(Sonnet)·리뷰용(Opus)으로 바꾼다. 통합·병합·근거 기록·최종 판정은 Fable로 해야 하므로, 필요한 절차는 `~/.claude/skills/implement-plan/references/execution.md` 같은 파일을 직접 읽는다.
+- 모델과 추론 강도는 코디네이터가 등급표(`~/.claude/skills/coordinator/grades.json`)로 정해 호출할 때 지정한다. `~/.claude/agents/*.md`의 `model`·`effort`는 지정이 없을 때의 기본값이다(architect는 A, designer·reviewer는 B, implementer는 C 등급에 맞춰져 있다).
 - 실험 기능인 agent teams(`CLAUDE_CODE_EXPERIMENTAL_AGENT_TEAMS`)는 쓰지 않는다. 작업자끼리 대화할 필요가 없고, 일반 서브에이전트로 충분하다.

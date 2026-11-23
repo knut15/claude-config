@@ -1,8 +1,6 @@
 ---
 name: implement-plan
 description: Implement an existing development plan task by task, with evidence-based verification and failure repair. Use automatically when the user asks to execute a plan, implement planned tasks, continue development from a plan, or finish implementation. Korean triggers include 계획대로 구현, 구현 계획 실행, 태스크 진행, 개발 이어서, 실제 개발. Re-check plan freshness and dependencies, fix failed tests/checks and rerun them before completion. Not for planning-only requests or unrelated one-off coding without a plan.
-model: sonnet
-effort: high
 ---
 
 # 구현 계획 실행과 엄격한 검증
@@ -26,7 +24,7 @@ effort: high
 - 기록은 execution.json 하나가 기본이다. 이 파일은 라벨마다 최신 근거 하나만 남기고, 그 전 실행은 `runs`·`failed_runs` 횟수로 남긴다. 계획과 달라진 점, 사용자가 요청한 수동 확인, 차단 사항처럼 명령 결과로 남지 않는 내용이 있을 때만 같은 위치의 `<feature-slug>.execution.md`에 [실행 기록 양식](assets/execution-log-template.md)으로 짧게 적는다. 적을 것이 없으면 만들지 않는다. 저장소에 이슈 트래커 등 기존 작업 관리 방식이 있으면 병행하되, 검증 근거는 execution.json에 남긴다. 기록 때문에 외부 이슈나 서비스를 새로 만들지 않는다.
 - 태스크 명세(계획 JSON)에는 status 필드를 추가하지 않는다. 계획과 실행 상태를 구분하고 태스크 ID를 유지한다.
 - 작업 시작 조건은 제품 결정이 확정되고 필요한 선행 태스크가 `verified` 상태이며 그 근거가 현재 코드에도 유효한 것이다. `execution.py check`의 `next_available_tasks`로 확인한다. 계획 검증기의 currently_available_tasks는 모든 작업이 미실행이라는 가정이므로 실행 대기열로 쓰지 않는다.
-- 기본은 순차 실행이다. 그래프상 독립이라는 이유로 에이전트를 만들지 않는다. 병렬 실행은 팀 모드가 켜진 경우(사용자 요청 또는 프로젝트 `CLAUDE.md`의 `team-mode: 사용`)에만, product-workflow의 [팀 모드](../product-workflow/references/team-mode.md) 절차(검증기의 `parallel_groups`, implementer worktree, 병합 후 메인 작업 공간에서 공식 검사)로 한다.
+- 기본은 순차 실행이다. 그래프상 독립이라는 이유로 에이전트를 만들지 않는다. 병렬 실행은 코디네이터(`coordinator` 스킬)로 진행하거나 팀 모드가 켜진 경우(사용자 요청 또는 프로젝트 `CLAUDE.md`의 `coordinator: 사용`·`team-mode: 사용`)에만, product-workflow의 [팀 모드](../product-workflow/references/team-mode.md) 절차(검증기의 `parallel_groups`, implementer worktree, 병합 후 메인 작업 공간에서 공식 검사)로 한다.
 - 한 태스크가 끝나면 요청된 다음 실행 가능 태스크로 계속 진행한다. 매 단계마다 재승인을 받거나 일부 작업만 끝내고 전체 완료라고 보고하지 않는다.
 
 ## 3. 태스크별 구현
