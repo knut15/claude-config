@@ -1,6 +1,7 @@
 ---
 name: coordinator
 description: The single entry for development work. Grades each piece of work A-D, picks the worker, model, effort and code agent (Claude Code or Codex) from its grade table, and runs the work through product-workflow's stages with parallel workers. Use automatically, without being named, whenever the user asks to build, add, or change a feature, start a project, make a non-trivial code change, or fix a bug beyond a small fix in an application repository. Korean triggers include 만들어줘, 기능 추가, 프로젝트 시작, 개발해줘, 코디네이터, 병렬로. The main session is the coordinator and never hands this role to a subagent. Not for plain questions or config-only work.
+effort: high
 ---
 
 # 코디네이터
@@ -12,6 +13,15 @@ description: The single entry for development work. Grades each piece of work A-
 - 이 스킬은 **누가 어떤 모델로 할지**만 정한다.
 
 이 역할은 서브에이전트에게 넘기지 않는다. 서브에이전트는 사용자에게 묻지 못하고 다른 작업자를 띄우지 못한다.
+
+## 진행 순서
+
+1. 접수한다(1절).
+2. 맡길 작업마다 등급을 매기고 맡을 쪽을 정한다(2~4절).
+3. **배정표를 사용자에게 글로 보여 준다(7절).** 작업자를 처음 띄우는 메시지에는 Agent나 Codex 호출보다 앞에 배정표가 있어야 한다. 배정표 없이 작업자를 띄우지 않는다.
+4. 실행한다. 계획이 나오면 구현 태스크의 배정표를 다시 보여 주고 이어 간다.
+
+배정표는 승인을 받기 위한 것이 아니다. 보여 주고 바로 진행한다. 사용자가 무엇이 어떤 모델로 도는지 물어봐야 알게 되는 일이 없게 하는 것이 목적이다.
 
 ## 1. 접수
 
@@ -38,7 +48,7 @@ description: The single entry for development work. Grades each piece of work A-
 - 작업 종류별 기본 등급은 등급표의 `work`에 있다(구조 A, 계획·디자인·조사·리뷰 B, 구현 C, 탐색 D).
 - 계획 태스크의 등급은 architect가 `tasks.json`의 `grade`에 적는다. 없으면 C로 본다.
 - 판단이 갈리면 높은 쪽을 고른다.
-- 코디네이터 자신은 세션 모델로 돈다. 등급으로는 B다.
+- 코디네이터 자신은 세션 모델로 돌고 등급으로는 B다. 그래서 이 스킬은 불린 턴의 추론 강도를 `high`로 맞춘다(frontmatter의 `effort`). 구조 결정처럼 더 깊은 판단은 직접 하지 않고 A등급 작업자에게 맡긴다.
 
 ## 3. 배정
 
@@ -50,7 +60,7 @@ description: The single entry for development work. Grades each piece of work A-
    - 올릴 때: 같은 검사에서 두 번 실패했다. 범위가 `touches` 밖으로 커졌다. 구조 결정이 섞여 있다. 원인을 찾지 못했다.
    - 내릴 때: 화면만 바꾸고 고칠 파일이 한두 개다(`kind: ui`). 탐색과 정리뿐이다.
 4. **호출할 때 지정한다.** Claude 작업자는 Agent 도구의 `model`(별칭: `fable`, `opus`, `sonnet`)과 `effort`에 정한 값을 넣는다. 이 스킬이 추론 강도 지정을 요구하므로 `effort`를 항상 넣는다. 호출할 때 지정한 값이 작업자 정의보다 우선한다.
-5. **보여 주고 진행한다.** 아래 7절의 배정표를 사용자에게 보여 주고 승인을 기다리지 않고 진행한다. 기본값과 다르게 배정한 줄에는 이유를 적는다. 진행 중에 바꾸면 `<feature>.execution.md`의 "계획과 달라진 점"에 한 줄 남긴다.
+5. **보여 주고 진행한다.** 작업자를 띄우기 전에 7절의 배정표를 사용자에게 보여 주고, 승인을 기다리지 않고 진행한다. 기본값과 다르게 배정한 줄에는 이유를 적는다. 진행 중에 바꾸면 `<feature>.execution.md`의 "계획과 달라진 점"에 한 줄 남긴다.
 
 사용자가 등급·모델·도구를 지정하면 그것이 먼저다("이 작업은 A로", "리뷰는 Codex로", "Codex 쓰지 마").
 
@@ -99,7 +109,7 @@ Codex는 Claude 스킬과 훅을 쓰지 않는다. 그래서 지시문에 읽을
 
 ## 7. 보고
 
-작업을 맡기기 전에 배정표를 보여 준다.
+작업자를 처음 띄우기 전에, 그리고 계획이 나와 구현 태스크를 맡기기 전에 배정표를 보여 준다. 아직 계획이 없어 정해지지 않은 줄은 "계획 후 확정"이라고 적는다.
 
 | 작업 | 등급 | 맡는 쪽 | 모델·추론 강도 | 기본값과 다르면 이유 |
 | --- | --- | --- | --- | --- |
