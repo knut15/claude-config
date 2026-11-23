@@ -5,6 +5,14 @@
       "repo": "anthropics/claude-plugins-official"
     },
     "installLocation": "/Users/mini/.claude/plugins/marketplaces/claude-plugins-official",
-    "lastUpdated": "2026-11-19T04:13:23.186Z"
+    "lastUpdated": "2026-11-23T12:09:19.923Z"
+  },
+  "ponytail": {
+    "source": {
+      "source": "github",
+      "repo": "DietrichGebert/ponytail"
+    },
+    "installLocation": "/Users/mini/.claude/plugins/marketplaces/ponytail",
+    "lastUpdated": "2026-11-20T08:17:36.980Z"
   }
 }
