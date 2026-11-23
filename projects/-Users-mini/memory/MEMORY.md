@@ -3,3 +3,5 @@
 - [Verification scope](verification-scope.md) — UI만 바뀌면 검증 안 함, 상태·로직은 관련 부분만, 전체 테스트는 기능 끝에 한 번, sweep은 하루 한 번
 - [Korean everywhere, lean scope](korean-everywhere-lean-scope.md) — question dialogs in Korean too; keep demos small, agree on scope first
 - [Stay in own scope](stay-in-own-scope.md) — 훅이 다른 프로젝트 기록으로 막아도 건드리지 말고 내 작업만
+- [mongrong branch strategy](mongrong-branch-strategy.md) — release=배포 브랜치, 작업은 release에서 분기, main/release 직접 커밋 금지
+- [mongrong next session](mongrong-next-session.md) — 2026-11-20 밤 인계: PR #4·#5 병합·아이폰 설치 완료, sweep과 실기기 확인·정리 남음
