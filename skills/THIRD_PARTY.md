@@ -5,6 +5,7 @@
 | eli5 | [dreambigou/eli5](https://github.com/dreambigou/eli5) `skills/eli5` (MIT) | 커밋 `a766623` | git에 포함 | `skills/eli5/SOURCE.md` 참고 |
 | archify | [tt-a1i/archify](https://github.com/tt-a1i/archify) `archify/` (Apache-2.0, 렌더러 MIT) | 태그 `v3.2.0` (커밋 `208acba`) | git에서 제외(17MB, 다시 받을 수 있음) | 아래 명령 |
 | ponytail (원문만) | [DietrichGebert/ponytail](https://github.com/DietrichGebert/ponytail) `skills/ponytail/SKILL.md` (MIT) | 커밋 `96608e0` | git에 포함 (`implement-plan/vendor/ponytail`) | `implement-plan/references/ponytail.md` 참고 |
+| tdd·implement (원문만) | [mattpocock/skills](https://github.com/mattpocock/skills) `skills/engineering/tdd/`, `skills/engineering/implement/` (MIT) | 커밋 `abeeaf9` | git에 포함 (`implement-plan/vendor/mattpocock`) | `implement-plan/references/verification.md` 참고 |
 
 archify 다시 설치:
 
