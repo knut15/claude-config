@@ -89,7 +89,9 @@ base; m 'd["tasks"][1]["kind"]="architecture"'; t "kind with checks" 0 '"valid":
 base; m 'd["tasks"][1]["kind"]="visual"'; t "unknown kind" 1 'kind must be one of: ui, state, architecture'
 base; m 'd["version"]=2; [t.pop("checks") for t in d["tasks"]]; d["tasks"][1]["kind"]="ui"'; t "kind needs v3" 1 'unknown fields: kind'
 # warnings that keep re-verification small
-base; t "missing touches -> warning" 0 'no touches, so evidence goes stale.*TASK-001, TASK-002, TASK-003'
+base; t "missing touches -> warning (not for last tasks)" 0 'no touches, so evidence goes stale[^"]*: TASK-001"'
+base; m 'd["tasks"][0]["touches"]=["src/a/**"]'; nt "only last tasks lack touches -> no warning" 'no touches'
+base; m 'd["tasks"][1]["kind"]="ui"; d["tasks"][1]["checks"]=[]; d["tasks"].append(dict(d["tasks"][2], id="TASK-004", depends_on=["TASK-002"])); d["tasks"][3]["touches"]=["src/d/**"]'; printf '### TASK-004 — 쿠폰 적용 확인\n- 관련: REQ-003, AC-004\n- 선행: TASK-002\n' >> $MD; t "task without checks is not reminded" 0 'no touches, so evidence goes stale[^"]*: TASK-001"'
 base; m 'd["tasks"][0]["touches"]=["src/a/**"]; d["tasks"][1]["touches"]=["src/b/**"]; d["tasks"][2]["touches"]=["src/c/**"]'; nt "all tasks scoped -> no touches warning" 'no touches'
 base; m 'd["tasks"][0]["checks"][0]["require_output"]="Tests:\\s+228 passed, 228 total"'; t "pinned test count -> warning" 0 'pins an exact count'
 base; nt "non-zero count pattern -> no pin warning" 'pins an exact count'

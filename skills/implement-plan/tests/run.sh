@@ -174,9 +174,10 @@ t "...stop hook clean after sweep"         0 '^clean$'                          
 # --- run cache: a command that already passed on byte-identical content is not run again (failures always rerun)
 E3=docs/plans/cache.execution.json
 X init $E3 --manifest docs/plans/cart.tasks.json >/dev/null
-t "run reuses a pass from a sibling record" 0 'PASS \(reused: (cart|second)\.execution\.json#[0-9]+\)' X run $E3 TASK-001 --label lint
+t "run reuses a pass from a sibling record" 0 'PASS \(reused: (cart|second)\.execution\.json, ran 20[0-9-]+T' X run $E3 TASK-001 --label lint
 t "--no-cache runs the command"            0 'PASS$'                                X run $E3 TASK-001 --label lint --no-cache
-t "...the next run reuses its own pass"    0 'PASS \(reused: cache\.execution\.json#2\)' X run $E3 TASK-001 --label lint
+t "...the next run reuses its own pass"    0 'PASS \(reused: cache\.execution\.json, ran 20[0-9-]+T' X run $E3 TASK-001 --label lint
+t "...the reuse keeps the real run's log and time" 0 '^cache.execution.json 0002-TASK-001.log True$' python3 -c "import json,os; d=json.load(open('$E3')); e=[x for x in d['evidence'] if (x['task'],x['label'])==('TASK-001','lint')][0]; print(e['reused_from'], os.path.basename(e['log']), e['ran_at'] <= e['finished_at'])"
 echo "# cache tweak" >> src/cart.py
 t "content change -> runs again"           0 'PASS$'                                X run $E3 TASK-001 --label lint
 t "a failure is never reused (first)"      1 'FAIL \(exit 1\)'                      X run $E3 TASK-003 --label unit
@@ -195,7 +196,8 @@ t "...then a pass on that content is not reused" 0 'PASS$'                      
 t "...reuse resumes once it passed again"  0 'PASS \(reused: '                      X run $E3 TASK-001 --label unit
 
 # --- scope: a task with `touches` goes stale only when those files change; a kind "ui" task needs no checks;
-#     a last task (nothing depends on it: full suite and build) goes stale on any change, whatever its touches
+#     a last task (no task with checks depends on it: full suite and build) goes stale on any change, whatever
+#     its touches; a screen-only task hung after it does not take that role away
 python3 - <<'PY'
 import json
 d = json.load(open('docs/plans/cart.tasks.json')); T = {t["id"]: t for t in d["tasks"]}
@@ -207,10 +209,13 @@ d["tasks"].append({"id": "TASK-004", "title": "전체 테스트 실행", "requir
                    "verification": ["장바구니와 수량 테스트 전체 통과"], "touches": ["src/cart.py"],
                    "checks": [{"label": "full", "command": "python3 -m unittest tests.test_cart tests.test_qty",
                                "require_output": "Ran [1-9][0-9]* tests?"}]})
+d["tasks"].append({"id": "TASK-005", "title": "결과 화면 다듬기", "requirements": ["REQ-001"], "acceptance_criteria": [],
+                   "depends_on": ["TASK-004"], "completion_criteria": ["결과 화면 여백이 맞다"],
+                   "verification": ["화면만 바뀌어 검증하지 않음"], "kind": "ui", "touches": ["src/ui2/**"], "checks": []})
 json.dump(d, open('docs/plans/scoped.tasks.json', 'w'), ensure_ascii=False, indent=1)
 PY
 E4=docs/plans/scoped.execution.json
-t "init: plan with touches, ui and last task" 0 'Initialized .* 4 tasks \(all pending\)\.$' X init $E4 --manifest docs/plans/scoped.tasks.json
+t "init: plan with touches, ui and last task" 0 'Initialized .* 5 tasks \(all pending\)\.$' X init $E4 --manifest docs/plans/scoped.tasks.json
 X run $E4 TASK-001 --label unit >/dev/null; X run $E4 TASK-001 --label lint >/dev/null
 t "scoped task verified"                   0 'TASK-001 -> verified'                 X status $E4 TASK-001 verified
 X run $E4 TASK-002 >/dev/null; X status $E4 TASK-002 verified >/dev/null
@@ -220,6 +225,7 @@ t "ui task has nothing to run"             1 'nothing to run'                   
 t "ui task verified without evidence"      0 'TASK-003 -> verified'                 X status $E4 TASK-003 verified
 X run $E4 TASK-004 >/dev/null
 t "last task verified"                     0 'TASK-004 -> verified'                 X status $E4 TASK-004 verified
+t "screen-only task after the last task"   0 'TASK-005 -> verified'                 X status $E4 TASK-005 verified
 t "final passes with a ui task"            0 '"valid": true'                        X check $E4 --final
 echo "# scoped tweak" >> tests/test_qty.py
 t "edit inside touches -> that task is stale" 1 "TASK-002 'unit' evidence is stale: files in its touches" X check $E4 --strict-fresh
@@ -235,6 +241,26 @@ T["TASK-003"].pop("kind"); json.dump(d, open(p, 'w'), ensure_ascii=False, indent
 PY
 t "dropping kind ui without checks is refused" 1 'must be a non-empty array'        X sync $E4
 git checkout -q -- tests/test_qty.py; rm -rf src/ui docs/prd-notes.md
+
+# --- a reuse never points at evidence that is gone: it records the holding record and when the command really ran
+python3 - <<'PY'
+import json
+d = json.load(open('docs/plans/cart.tasks.json')); T = {t["id"]: t for t in d["tasks"]}
+lint = {"label": "lint", "command": "python3 -m py_compile src/cart.py src/__init__.py"}  # a command no other record runs
+for tid in T:
+    T[tid]["checks"] = [dict(lint)]
+json.dump(d, open('docs/plans/chain.tasks.json', 'w'), ensure_ascii=False, indent=1)
+PY
+E5=docs/plans/chain.execution.json
+X init $E5 --manifest docs/plans/chain.tasks.json >/dev/null
+X run $E5 TASK-001 --no-cache >/dev/null                      # the real run
+X run $E5 TASK-002 >/dev/null                                 # reused from TASK-001
+echo "# chain tweak" >> src/cart.py; X run $E5 TASK-001 >/dev/null; git checkout -q -- src/cart.py   # TASK-001's evidence moves on
+t "reuse through a reused result"          0 'PASS \(reused: chain\.execution\.json, ran 20' X run $E5 TASK-003
+t "...names no evidence id, keeps the real run time" 0 '^True True True$' python3 -c "
+import json; d = json.load(open('$E5')); E = {e['task']: e for e in d['evidence']}
+two, three = E['TASK-002'], E['TASK-003']
+print(all('#' not in e['reused_from'] for e in (two, three)), two['ran_at'] == three['ran_at'], two['ran_at'] <= two['finished_at'])"
 
 echo "== OK=$ok WRONG=$bad"
 [ "$bad" = 0 ]

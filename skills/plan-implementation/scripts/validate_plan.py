@@ -374,7 +374,11 @@ def validate(manifest_path, plan_path=None):
         return result
 
 
-    unscoped = [identifier for identifier in order if version >= 3 and not tasks[identifier].get("touches")]
+    # `touches` narrows what makes a task's evidence stale. That helps neither a task without checks (no evidence)
+    # nor a last task (no task with checks depends on it): the executor judges that one against the whole workspace.
+    last = set(i for i in tasks if not any(tasks[d].get("checks") for d in dependents[i]))
+    unscoped = [identifier for identifier in order if version >= 3 and tasks[identifier].get("checks")
+                and not tasks[identifier].get("touches") and identifier not in last]
     if unscoped:
         warnings.append("no touches, so evidence goes stale on any workspace change (list the paths each task creates "
                         "or edits to re-verify only what changed): " + ", ".join(unscoped))

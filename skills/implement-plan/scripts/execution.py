@@ -17,11 +17,12 @@ of its dependencies are verified. Python 3 standard library only.
 
 Keeping verification small:
   - cache: a command that already passed on byte-identical workspace content (in this record or another record of
-    the same workspace) is not run again; its result is recorded as reused. Failures are never reused, and once the
-    same command has failed on the same content a pass is not reused either: the command runs again.
+    the same workspace) is not run again; its result is recorded as reused, with the record that held it and the
+    time the command really ran. Failures are never reused, and once the same command has failed on the same
+    content a pass is not reused either: the command runs again.
   - scope: a task that declares `touches` in the plan goes stale only when a file under those paths changes.
-    A task without `touches`, and a last task (no other task depends on it: the full test suite and build), goes
-    stale on any workspace change.
+    A task without `touches`, and a last task (no task with checks depends on it: the full test suite and
+    build), goes stale on any workspace change.
   - kind "ui": a task the plan marks as screen/design-only may have no checks and is verified without evidence.
   - records: only the latest evidence per (task, label) is kept; earlier runs survive as `runs`/`failed_runs` counts.
 """
@@ -387,8 +388,13 @@ def latest_by_label(data, task):
     return latest
 
 
-def reusable(exec_path, data, root, command, cwd, require_output, workspace):
-    """Label of a passing run of the same command on byte-identical workspace content, here or in a sibling record."""
+def reusable(exec_path, data, root, task, label, command, cwd, require_output, workspace):
+    """A passing run of the same command on byte-identical workspace content, here or in a sibling record.
+
+    Returns (record path, evidence item), or None when there is none or the command also failed on that content.
+    Prefers this task's own evidence for the label (the reuse replaces it, so its log can be kept), then a real
+    run, then another reused result.
+    """
     own = Path(exec_path).resolve()
     sources = [(own, data)]
     for path, record in sibling_records(root, own):
@@ -398,7 +404,7 @@ def reusable(exec_path, data, root, command, cwd, require_output, workspace):
             same_root = False
         if same_root and isinstance(record.get("evidence"), list):
             sources.append((path, record))
-    found = None
+    matches = []
     for path, record in sources:
         for item in reversed(record["evidence"]):
             if not (item.get("command") == command and item.get("fingerprint") == workspace
@@ -409,13 +415,19 @@ def reusable(exec_path, data, root, command, cwd, require_output, workspace):
             # cover (ignored files, environment, services, flakiness), so a pass is no evidence. Run it again.
             if not item.get("passed"):
                 return None
-            found = found or item.get("reused_from") or "{}#{}".format(path.name, item.get("id"))
-    return found
+            matches.append((path, item))
+    mine = [m for m in matches if m[0] == own and (m[1].get("task"), m[1].get("label")) == (task, label)]
+    real = [m for m in matches if not m[1].get("reused_from")]
+    return (mine or real or matches or [None])[0]
 
 
 def is_last(data, task):
-    """No other task depends on `task`: the end of the plan, where the full test suite and build run."""
-    return not any(task in rec["depends_on"] for rec in data["tasks"].values())
+    """No task that has checks depends on `task`: the end of the plan, where the full test suite and build run.
+
+    A dependent without checks (a screen/design-only task) verifies nothing, so it does not move the end of the
+    plan past the task that holds the full suite.
+    """
+    return not any(task in rec["depends_on"] and required(rec) for rec in data["tasks"].values())
 
 
 def task_problems(data, task, fresh):
@@ -514,13 +526,15 @@ def cmd_run(args):
     state = Freshness(args.execution, data)
     before = state.full
 
-    def record_evidence(passed, result, code, timed_out, state, log=None, source=None):
+    def record_evidence(passed, result, code, timed_out, state, log=None, reused=None):
         item = {"id": seq, "task": args.task, "label": label, "command": command, "cwd": os.path.relpath(cwd, root),
                 "started_at": started, "finished_at": now(), "exit_code": code, "timed_out": timed_out,
                 "require_output": require_output, "passed": passed, "result": result, "log": log,
                 "fingerprint": state.full, "task_definition": record["definition"], "check_policy": policy_hash(record)}
-        if source:
-            item["reused_from"] = source
+        if reused:
+            # A reuse says which record held the result and when the command really ran. It does not point at an
+            # evidence id: records keep only the latest evidence per check, so an id can be gone by the next run.
+            item.update(reused_from=reused["record"], ran_at=reused["ran_at"])
         if record.get("touches"):
             item["scope_fingerprint"] = state.scope(record["touches"])
         data["evidence"].append(item)
@@ -528,6 +542,7 @@ def cmd_run(args):
         if not passed and record["status"] == "verified":
             record.update(status="needs_fix", note="auto: '{}' failed after verification".format(label), updated_at=now())
         save(args.execution, data)
+        return item
 
     # The same command on byte-identical workspace content gives the same result, so it is not run twice.
     # A sweep also remembers failures for its own duration; across runs only a pass is reused.
@@ -535,13 +550,18 @@ def cmd_run(args):
     key = (command, str(cwd), require_output or "", before)
     hit = cache.get(key) if cache is not None else None
     if hit is None and not getattr(args, "no_cache", False):
-        source = reusable(args.execution, data, root, command, cwd, require_output, before)
+        source = reusable(args.execution, data, root, args.task, label, command, cwd, require_output, before)
         if source:
-            hit = {"passed": True, "result": "exit 0", "exit_code": 0, "timed_out": False, "source": source}
+            path, found = source
+            replaced = path == Path(args.execution).resolve() and (found.get("task"), found.get("label")) == (args.task, label)
+            hit = {"passed": True, "result": "exit 0", "exit_code": 0, "timed_out": False, "record": path.name,
+                   "ran_at": found.get("ran_at") or found.get("finished_at"),
+                   "log": found.get("log") if replaced else None}  # the replaced evidence hands its log over
     if hit is not None:
-        record_evidence(hit["passed"], hit["result"] + " (reused: " + hit["source"] + ")", hit["exit_code"],
-                        hit["timed_out"], state, source=hit["source"])
-        print("--- evidence #{} {} [{}]: {} (reused: {})".format(seq, args.task, label, "PASS" if hit["passed"] else "FAIL", hit["source"]))
+        note = "reused: {}, ran {}".format(hit["record"], hit["ran_at"])
+        record_evidence(hit["passed"], "{} ({})".format(hit["result"], note), hit["exit_code"], hit["timed_out"],
+                        state, log=hit.get("log"), reused=hit)
+        print("--- evidence #{} {} [{}]: {} ({})".format(seq, args.task, label, "PASS" if hit["passed"] else "FAIL", note))
         return 0 if hit["passed"] else 1
     logs = logs_dir(args.execution)
     logs.mkdir(parents=True, exist_ok=True)
@@ -567,10 +587,10 @@ def cmd_run(args):
         result += ", required output not found: " + require_output
     if changed:
         result += ", workspace changed during check; rerun on stable code"
-    record_evidence(passed, result, code, timed_out, after, log=os.path.relpath(log, Path(args.execution).resolve().parent))
+    item = record_evidence(passed, result, code, timed_out, after, log=os.path.relpath(log, Path(args.execution).resolve().parent))
     if cache is not None and not changed:
         cache[key] = {"passed": passed, "result": result, "exit_code": code, "timed_out": timed_out,
-                      "source": "{}#{}".format(Path(args.execution).name, seq)}
+                      "record": Path(args.execution).name, "ran_at": item["finished_at"]}
     if not getattr(args, "quiet", False):
         tail = "\n".join(text.splitlines()[-40:])
         print(tail)
