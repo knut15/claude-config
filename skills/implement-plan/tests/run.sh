@@ -188,18 +188,29 @@ t "one evidence per check, real runs counted" 0 '^1 4 2 0$'                     
 t "failed runs are counted, not hidden"    0 '^1 6 2 2$'                            ev TASK-003 unit
 t "logs of dropped evidence are removed"   0 '^0004-TASK-001.log 0006-TASK-003.log$' sh -c "ls docs/plans/cache.execution.logs | tr '\n' ' ' | sed 's/ $//'"
 t "ids keep counting after dropping"       0 'evidence #7 '                         X run $E3 TASK-001 --label unit
+# a pass is not reused once the same command failed on the same content: the hash does not see the environment
+mkdir -p "$WORK/fakepy" && printf 'import sys\nprint("environment broken")\nsys.exit(1)\n' > "$WORK/fakepy/unittest.py"
+t "environment failure on unchanged content" 1 'FAIL \(exit 1'                      env PYTHONPATH="$WORK/fakepy" python3 "$TOOL" run $E3 TASK-001 --label unit --no-cache
+t "...then a pass on that content is not reused" 0 'PASS$'                          X run $E3 TASK-001 --label unit
+t "...reuse resumes once it passed again"  0 'PASS \(reused: '                      X run $E3 TASK-001 --label unit
 
-# --- scope: a task with `touches` goes stale only when those files change; a kind "ui" task needs no checks
+# --- scope: a task with `touches` goes stale only when those files change; a kind "ui" task needs no checks;
+#     a last task (nothing depends on it: full suite and build) goes stale on any change, whatever its touches
 python3 - <<'PY'
 import json
 d = json.load(open('docs/plans/cart.tasks.json')); T = {t["id"]: t for t in d["tasks"]}
 T["TASK-001"]["touches"] = ["src/cart.py", "tests/test_cart.py"]
 T["TASK-002"]["touches"] = ["./tests/Test_Qty.py", "src/qty/**"]
 T["TASK-003"].update(kind="ui", checks=[], touches=["src/ui/**"])
+d["tasks"].append({"id": "TASK-004", "title": "전체 테스트 실행", "requirements": ["REQ-001"], "acceptance_criteria": ["AC-001"],
+                   "depends_on": ["TASK-002"], "completion_criteria": ["전체 테스트가 모두 통과"],
+                   "verification": ["장바구니와 수량 테스트 전체 통과"], "touches": ["src/cart.py"],
+                   "checks": [{"label": "full", "command": "python3 -m unittest tests.test_cart tests.test_qty",
+                               "require_output": "Ran [1-9][0-9]* tests?"}]})
 json.dump(d, open('docs/plans/scoped.tasks.json', 'w'), ensure_ascii=False, indent=1)
 PY
 E4=docs/plans/scoped.execution.json
-t "init: plan with touches and a ui task"  0 'Initialized .* 3 tasks \(all pending\)\.$' X init $E4 --manifest docs/plans/scoped.tasks.json
+t "init: plan with touches, ui and last task" 0 'Initialized .* 4 tasks \(all pending\)\.$' X init $E4 --manifest docs/plans/scoped.tasks.json
 X run $E4 TASK-001 --label unit >/dev/null; X run $E4 TASK-001 --label lint >/dev/null
 t "scoped task verified"                   0 'TASK-001 -> verified'                 X status $E4 TASK-001 verified
 X run $E4 TASK-002 >/dev/null; X status $E4 TASK-002 verified >/dev/null
@@ -207,13 +218,16 @@ mkdir -p src/ui && echo "x = 1" > src/ui/banner.py && echo "# unrelated" >> docs
 t "edit outside touches keeps evidence fresh" 0 '"stale_verified_tasks": \[\]'      X check $E4 --strict-fresh
 t "ui task has nothing to run"             1 'nothing to run'                       X run $E4 TASK-003
 t "ui task verified without evidence"      0 'TASK-003 -> verified'                 X status $E4 TASK-003 verified
+X run $E4 TASK-004 >/dev/null
+t "last task verified"                     0 'TASK-004 -> verified'                 X status $E4 TASK-004 verified
 t "final passes with a ui task"            0 '"valid": true'                        X check $E4 --final
 echo "# scoped tweak" >> tests/test_qty.py
 t "edit inside touches -> that task is stale" 1 "TASK-002 'unit' evidence is stale: files in its touches" X check $E4 --strict-fresh
-t "...and only that task"                  0 "^\['TASK-002'\]$"                     sh -c "python3 '$TOOL' check $E4 | python3 -c 'import json,sys; print(json.load(sys.stdin)[\"stale_verified_tasks\"])'"
+t "...and the last task, not the others"   0 "^\['TASK-002', 'TASK-004'\]$"         sh -c "python3 '$TOOL' check $E4 | python3 -c 'import json,sys; print(json.load(sys.stdin)[\"stale_verified_tasks\"])'"
+t "last task: change outside its touches -> final fails" 1 "TASK-004 'full' evidence is stale: workspace changed" X check $E4 --final
 t "dependent of a fresh task still verifies" 0 'TASK-003 -> verified'               X status $E4 TASK-003 verified
-X run $E4 TASK-002 >/dev/null
-t "rerunning that task alone -> all fresh" 0 '"valid": true'                        X check $E4 --strict-fresh
+X run $E4 TASK-002 >/dev/null; X run $E4 TASK-004 >/dev/null
+t "rerunning that task and the last -> all fresh" 0 '"valid": true'                 X check $E4 --strict-fresh
 python3 - <<'PY'
 import json
 p = 'docs/plans/scoped.tasks.json'; d = json.load(open(p)); T = {t["id"]: t for t in d["tasks"]}

@@ -17,9 +17,11 @@ of its dependencies are verified. Python 3 standard library only.
 
 Keeping verification small:
   - cache: a command that already passed on byte-identical workspace content (in this record or another record of
-    the same workspace) is not run again; its result is recorded as reused. Failures are never reused.
+    the same workspace) is not run again; its result is recorded as reused. Failures are never reused, and once the
+    same command has failed on the same content a pass is not reused either: the command runs again.
   - scope: a task that declares `touches` in the plan goes stale only when a file under those paths changes.
-    A task without `touches` goes stale on any workspace change.
+    A task without `touches`, and a last task (no other task depends on it: the full test suite and build), goes
+    stale on any workspace change.
   - kind "ui": a task the plan marks as screen/design-only may have no checks and is verified without evidence.
   - records: only the latest evidence per (task, label) is kept; earlier runs survive as `runs`/`failed_runs` counts.
 """
@@ -272,9 +274,14 @@ class Freshness:
             self.scopes[key] = digest(self.snap, touches)
         return self.scopes[key]
 
-    def stale(self, record, item):
-        """Evidence of a task with `touches` is stale when those files changed; otherwise when anything changed."""
-        if record.get("touches") and item.get("scope_fingerprint"):
+    def stale(self, record, item, whole=False):
+        """Evidence of a task with `touches` is stale when those files changed; otherwise when anything changed.
+
+        `whole` judges against the whole workspace even with `touches`: for the plan's last tasks, which hold the
+        full test suite and build. Tests also read files outside the paths a task edits (shared modules, config,
+        lockfiles), so only the whole workspace shows that the final safety net ran on the final code.
+        """
+        if not whole and record.get("touches") and item.get("scope_fingerprint"):
             return item["scope_fingerprint"] != self.scope(record["touches"])
         return item["fingerprint"] != self.full
 
@@ -391,13 +398,24 @@ def reusable(exec_path, data, root, command, cwd, require_output, workspace):
             same_root = False
         if same_root and isinstance(record.get("evidence"), list):
             sources.append((path, record))
+    found = None
     for path, record in sources:
         for item in reversed(record["evidence"]):
-            if (item.get("passed") and item.get("command") == command and item.get("fingerprint") == workspace
+            if not (item.get("command") == command and item.get("fingerprint") == workspace
                     and (item.get("require_output") or "") == (require_output or "")
                     and (root / item.get("cwd", ".")).resolve() == cwd):
-                return item.get("reused_from") or "{}#{}".format(path.name, item.get("id"))
-    return None
+                continue
+            # The same command failed on the same content: its result depends on something the hash does not
+            # cover (ignored files, environment, services, flakiness), so a pass is no evidence. Run it again.
+            if not item.get("passed"):
+                return None
+            found = found or item.get("reused_from") or "{}#{}".format(path.name, item.get("id"))
+    return found
+
+
+def is_last(data, task):
+    """No other task depends on `task`: the end of the plan, where the full test suite and build run."""
+    return not any(task in rec["depends_on"] for rec in data["tasks"].values())
 
 
 def task_problems(data, task, fresh):
@@ -409,6 +427,8 @@ def task_problems(data, task, fresh):
         problems.append(task + " has no executable checks in the plan; add tasks[].checks (plan version 3), re-validate, then sync")
     if data["workspace"].get("exclusion_policy") not in COMPATIBLE_POLICIES:
         problems.append("Legacy folder exclusions may hide source changes; run sync and rerun checks")
+    last = is_last(data, task)
+    scoped = bool(record.get("touches")) and not last
     latest = latest_by_label(data, task)
     if labels and not latest:
         problems.append(task + " has no recorded evidence")
@@ -424,8 +444,8 @@ def task_problems(data, task, fresh):
             problems.append("{} '{}' evidence is stale: required checks changed or were not recorded".format(task, label))
         if not item["passed"]:
             problems.append("{} latest '{}' run failed ({})".format(task, label, item["result"]))
-        elif fresh is not None and fresh.stale(record, item):
-            what = "files in its touches" if record.get("touches") and item.get("scope_fingerprint") else "workspace"
+        elif fresh is not None and fresh.stale(record, item, whole=last):
+            what = "files in its touches" if scoped and item.get("scope_fingerprint") else "workspace"
             problems.append("{} '{}' evidence is stale: {} changed after {}".format(task, label, what, item["finished_at"]))
     for dep in data["tasks"][task]["depends_on"]:
         if data["tasks"].get(dep, {}).get("status") != "verified":
