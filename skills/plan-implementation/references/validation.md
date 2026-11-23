@@ -10,9 +10,17 @@ JSON 명세는 작업 간 연결과 구조를 검증하기 위한 자료다. Mar
 - `prd.id_prefixes`: PRD가 쓰는 ID 접두어. write-prd 양식은 `["REQ", "AC"]`다. 검증기는 PRD 원문에서 `<접두어>-<영숫자>` 형태의 ID를 모두 찾아 계획과 대조한다. PRD에 ID가 전혀 없을 때만 `[]`로 두며, 이때는 대조를 건너뛰고 경고가 붙는다.
 - `prd.out_of_scope`: PRD에 있지만 이번 계획에서 의도적으로 제외한 ID. 비범위·후속 후보 요구사항과 그 수용 기준, 변경 이력에만 남은 삭제된 ID를 적는다. 제외 이유는 Markdown 계획의 범위 항목에 적는다.
 - `requirements`: 이번 범위의 요구사항 목록. 각 항목은 `id`와 비어 있지 않은 `acceptance_criteria` ID 배열이다. ID는 기존 PRD 것을 유지하고, 없을 때만 원문 위치를 대응시킨 계획용 ID를 부여한다.
-- `tasks`: `id`, `title`, `requirements`, `acceptance_criteria`, `depends_on`, `completion_criteria`, `verification`을 갖는다. version 3은 `checks`도 갖는다. requirements, completion_criteria, verification, checks는 비어 있으면 안 된다.
-- `tasks[].checks` (version 3 필수): 그 태스크를 verified로 만들기 위해 반드시 통과해야 하는 명령 검사 목록이다. 각 항목은 `label`(소문자·숫자·`.`·`_`·`-`, 태스크 안에서 중복 불가)과 `command`(작업 공간 루트에서 `bash -o pipefail -c`로 실행할 실제 명령)를 갖고, 선택적으로 `cwd`(루트 기준 상대 경로, `..` 불가), `timeout`(1~86400초, 기본 1800), `require_output`(로그에 반드시 나와야 하는 정규식, 예: 테스트 실행 개수)을 둔다. 실패할 수 없는 명령(`true`, `echo …`, `exit 0` 등)과 실패를 숨기는 명령(`|| true`, `set +e`, `--passWithNoTests` 등)은 오류다. implement-plan의 execution.py는 이 목록만 실행·판정하므로, 검사를 줄이거나 바꾸려면 계획을 고치고 다시 검증한 뒤 sync해야 한다. 수동 화면 확인처럼 명령이 아닌 검증은 `verification`에 적는다.
-- `tasks[].touches` (version 3 선택): 그 태스크가 만들거나 고칠 작업 공간 기준 경로·glob 목록이다(예: `["src/coupon/**", "test/coupon.test.ts"]`). 비어 있으면 안 되고, `/`로 시작하거나 `..`가 있으면 오류다. 팀 모드의 병렬 구현 판단에만 쓰이며, 실행 도구가 범위를 강제하지는 않는다(팀장이 병합 전에 diff로 확인한다). 공용 파일(라우터·의존성 조립·공용 타입·설정·lockfile)을 빠뜨리지 않는다. 모르면 넓게 적는다.
+- `tasks`: `id`, `title`, `requirements`, `acceptance_criteria`, `depends_on`, `completion_criteria`, `verification`을 갖는다. version 3은 `checks`도 갖고, 선택 필드 `kind`와 `touches`를 둘 수 있다. requirements, completion_criteria, verification은 비어 있으면 안 된다. checks는 `kind`가 `ui`일 때만 비어 있을 수 있다.
+- `tasks[].kind` (version 3 선택): 그 태스크의 변경 종류다. 검증 수준을 정한다. 기준은 implement-plan의 references/verification.md다.
+  - `ui`: 화면·디자인만 바뀐다. `checks`가 비어 있어도 되고, 실행 도구는 근거 없이 verified를 허용한다.
+  - `state`: 상태·로직이 바뀐다. 바뀌는 모듈의 테스트 파일과 타입 검사를 적는다.
+  - `architecture`: 계층·포트·의존성·스키마가 바뀐다. 아키텍처 검사·lint·타입 검사·관련 테스트를 적는다.
+  - 적지 않으면 `architecture`처럼 다룬다. 다른 값은 오류다.
+- `tasks[].checks` (version 3 필수): 그 태스크를 verified로 만들기 위해 반드시 통과해야 하는 명령 검사 목록이다. 각 항목은 `label`(소문자·숫자·`.`·`_`·`-`, 태스크 안에서 중복 불가)과 `command`(작업 공간 루트에서 `bash -o pipefail -c`로 실행할 실제 명령)를 갖고, 선택적으로 `cwd`(루트 기준 상대 경로, `..` 불가), `timeout`(1~86400초, 기본 1800), `require_output`(로그에 반드시 나와야 하는 정규식, 예: 테스트 실행 개수)을 둔다. `require_output`에 테스트 개수를 고정하지 않는다(`228 passed` 대신 `[1-9][0-9]* passed`). 고정하면 나중에 테스트가 늘 때 통과한 검사가 실패로 바뀌므로 경고가 붙는다. 실패할 수 없는 명령(`true`, `echo …`, `exit 0` 등)과 실패를 숨기는 명령(`|| true`, `set +e`, `--passWithNoTests` 등)은 오류다. implement-plan의 execution.py는 이 목록만 실행·판정하므로, 검사를 줄이거나 바꾸려면 계획을 고치고 다시 검증한 뒤 sync해야 한다. 전체 테스트와 빌드는 마지막 태스크 하나에만 둔다. 명령이 아닌 확인은 `verification`에 적는다.
+- `tasks[].touches` (version 3 선택이지만 항상 적는다): 그 태스크가 만들거나 고칠 작업 공간 기준 경로·glob 목록이다(예: `["src/coupon/**", "test/coupon.test.ts"]`). 비어 있으면 안 되고, `/`로 시작하거나 `..`가 있으면 오류다. 두 가지에 쓰인다.
+  - **다시 검증할 범위**: execution.py는 이 범위의 파일 내용이 바뀌었을 때만 그 태스크의 근거를 낡았다고 본다. 그 태스크의 테스트 파일도 넣는다. `touches`가 없으면 작업 공간 어디가 바뀌어도 낡고, 검증기가 경고한다.
+  - **팀 모드의 병렬 구현 판단**: 범위가 겹치지 않는 태스크만 동시에 구현한다. 공용 파일(라우터·의존성 조립·공용 타입·설정·lockfile)을 빠뜨리지 않는다. 모르면 넓게 적는다.
+  - 실행 도구가 편집 범위를 강제하지는 않는다. 팀 모드에서는 팀장이 병합 전에 diff로 확인한다.
 - 기반/조사 태스크는 기여하는 요구사항에 연결하고 `acceptance_criteria`를 빈 배열로 둘 수 있다. 그 작업 자체의 완료 기준과 검증은 반드시 기록한다. 제품의 AC는 다른 작업이나 통합 작업에 연결되어야 한다.
 - 여러 REQ가 하나의 AC를 공유할 수 있다. 해당 AC를 담당하는 작업은 그 AC의 REQ 중 하나 이상과 연결되어야 하며, 모든 범위 내 REQ는 각각 AC를 담당하는 작업으로 커버되어야 한다.
 - `blockers`: 없으면 빈 배열. 각 항목은 `id`, `question`, `tasks`(직접 차단하는 TASK ID 배열)다. 검증기는 후속 의존 작업까지 차단 영향을 계산한다. 비차단 질문은 Markdown의 미결정 항목에 적는다.
@@ -42,7 +50,7 @@ python3 ~/.claude/skills/plan-implementation/scripts/validate_plan.py docs/plans
 
 스킬을 다른 위치에서 읽었다면 그 스킬 폴더의 scripts/validate_plan.py를 사용한다. Python 3 표준 라이브러리만 사용하며 파일을 수정하거나 검증 명령을 실행하지 않는다. `checks`의 명령이 실제로 존재하고 올바른 대상을 검사하는지는 저장소에서 직접 확인한다.
 
-- 종료 코드 0: 구조 검사 통과. `warnings`가 있으면 건너뛴 대조가 있다는 뜻이므로 보고에 적는다. 내용 검토·사용자 승인·실제 테스트 통과를 뜻하지 않는다.
+- 종료 코드 0: 구조 검사 통과. `warnings`는 건너뛴 대조나 재검증을 늘리는 설정(`touches` 누락, 테스트 개수를 고정한 `require_output`)을 알리므로 고치거나 보고에 적는다. 내용 검토·사용자 승인·실제 테스트 통과를 뜻하지 않는다.
 - 종료 코드 1: 파일/형식/해시/참조/그래프/커버리지/PRD 대조/Markdown 대조/빈 내용 오류.
 - 종료 코드 2: 구조는 유효하지만 `--require-unblocked` 모드에서 차단 작업이 존재함.
 

@@ -28,6 +28,10 @@
         "AC-001"
       ],
       "depends_on": [],
+      "kind": "state",
+      "touches": [
+        "REPLACE_WITH_PATHS_THIS_TASK_CREATES_OR_EDITS"
+      ],
       "completion_criteria": [
         "Replace with observable task completion conditions"
       ],

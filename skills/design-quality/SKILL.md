@@ -1,34 +1,31 @@
 ---
 name: design-quality
-description: Strict UI design and verification for web and React Native apps. Use automatically, without being named, whenever a task designs, implements, restyles, fixes, or reviews application screens, UI components, layout, styling, design tokens, themes, responsive behavior, or accessibility. Korean triggers include 화면, UI, 컴포넌트, 디자인, 스타일, 레이아웃, 반응형, 다크 모드, 접근성, 디자인 시스템. Sets up executable token, state, accessibility, and visual checks and repairs failures through verification. Not for Claude Artifacts pages (use artifact-design), standalone illustrations, or non-UI work.
+description: UI design under each project's design contract, for web and React Native apps. Use automatically, without being named, whenever a task designs, implements, restyles, fixes, or reviews application screens, UI components, layout, styling, design tokens, themes, responsive behavior, or accessibility. Korean triggers include 화면, UI, 컴포넌트, 디자인, 스타일, 레이아웃, 반응형, 다크 모드, 접근성, 디자인 시스템. Follows the project's tokens, components and states while building; screen verification (captures, design cases, accessibility runs) happens only when the user asks for it. Not for Claude Artifacts pages (use artifact-design), standalone illustrations, or non-UI work.
 ---
 
-# 엄격한 UI 디자인과 검증
+# 프로젝트 계약에 맞는 UI 디자인
 
-프로젝트의 디자인 계약에 따라 UI를 만들고, 실제 화면과 실행 가능한 검사로 결과를 확인한다. 토큰·컴포넌트·브랜드 스타일은 프로젝트별로 정한다. 이 스킬 자체는 특정 색상, 폰트, UI 라이브러리, CSS 방식, 프레임워크를 강제하지 않는다.
+프로젝트의 디자인 계약에 따라 UI를 만든다. 화면 검증은 사용자가 요청했을 때만 한다. 토큰·컴포넌트·브랜드 스타일은 프로젝트별로 정한다. 이 스킬 자체는 특정 색상, 폰트, UI 라이브러리, CSS 방식, 프레임워크를 강제하지 않는다.
 
 ## 적용 전 확인
 
 1. 저장소 지침, 사용자 요청, 현재 diff, 기존 화면, 토큰 원본, 컴포넌트 카탈로그, 스타일링 방식, 테스트·빌드·CI 명령을 읽는다.
 2. 프로젝트가 지정한 디자인 원본과 우선순위를 따른다. 새 요구사항과 기존 문서·코드가 충돌하면 요청 범위에서 해결하고, 디자인 방향을 바꾸는 모호함만 질문한다.
 3. 기존 디자인 계약이 있으면 보완한다. 없으면 [프로젝트 계약 양식](assets/project-design-contract.md)을 참고해 저장소의 문서 관례에 맞는 짧은 계약을 작성한다. 기본 위치는 docs/design-contract.md다.
-4. 사용자의 핵심 작업, 화면의 정보 위계, 적용할 토큰·컴포넌트, 검증할 화면·상태·기기를 먼저 확정한다. 요청과 관계없는 전면 리디자인이나 디자인 시스템 교체를 하지 않는다.
+4. 사용자의 핵심 작업, 화면의 정보 위계, 적용할 토큰·컴포넌트를 먼저 확정한다. 요청과 관계없는 전면 리디자인이나 디자인 시스템 교체를 하지 않는다.
 
-## 변경 규모별 검증 범위
+## 검증은 요청받았을 때만
 
-변경 규모에 맞춰 검증 범위를 정한다. 아래 표는 최소 기준이며, 영향받는 화면이 넓으면 위 단계로 올린다.
+화면·디자인만 바뀐 변경은 검증하지 않는다. 디자인 케이스, 캡처, 접근성 검사, 프로덕션 빌드를 돌리지 않는다. 아래 구현 규칙대로 만들고 "화면·디자인만 바뀌어 검증하지 않음"이라고 보고한다. 기준은 implement-plan의 [검증 기준](../implement-plan/references/verification.md)이다.
 
-| 규모 | 예 | 필수 검증 |
-| --- | --- | --- |
-| 문구·단일 스타일 값 | 버튼 문구, 토큰 하나의 사용처 수정 | 정적 검사, 해당 화면의 기존 디자인 케이스 실행, 바뀐 화면 캡처 직접 확인 |
-| 컴포넌트 | 버튼 variant 추가, 입력창 상태 변경 | 위 항목 + 해당 컴포넌트의 모든 상태 케이스, 사용처 화면의 회귀 비교 |
-| 화면·흐름·토큰 체계 | 새 화면, 반응형 개편, 테마 토큰 변경 | 위 항목 + 계약의 전체 화면 크기·테마 행렬, 키보드·스크린리더 직접 확인, 프로덕션 빌드 |
-
-검증 범위를 줄일 때는 그 이유를 보고에 적는다. 규모가 작다는 이유로 캡처 확인을 생략하지 않는다.
+- 프로젝트에 `design.config.cjs`가 있으면 편집할 때 훅이 토큰·컴포넌트 lint를 자동으로 돌린다. 훅이 위반을 알리면 고친다. 이것은 따로 돌리는 검증이 아니다.
+- 사용자가 확인을 요청하면("화면 확인해줘", "캡처 봐줘") 요청한 화면·상태만 아래 "요청받은 검증"대로 확인한다.
+- 화면 파일 안에서 상태나 로직을 고쳤으면 화면 검증이 아니라 그 로직의 테스트가 대상이다(검증 기준의 `state`).
+- 확인하지 않은 화면을 확인했다고 쓰지 않는다.
 
 ## 도입 전 사용자 확인
 
-검사 도구가 없는 저장소에 Playwright·브라우저 바이너리·테스트 러너 같은 의존성 설치, CI·빌드 스크립트 변경, 디자인 계약 문서 신규 작성을 처음 도입할 때는 영향 범위(설치 용량, 바뀌는 명령, 추가 파일)를 설명하고 사용자 확인을 받는다. 확인 전에도 요청된 UI는 이 스킬의 구현 규칙대로 만들고, 가능한 수단으로 화면을 직접 확인한다.
+검사 도구가 없는 저장소에 Playwright·브라우저 바이너리·테스트 러너 같은 의존성 설치, CI·빌드 스크립트 변경, 디자인 계약 문서 신규 작성을 처음 도입할 때는 영향 범위(설치 용량, 바뀌는 명령, 추가 파일)를 설명하고 사용자 확인을 받는다. 확인 전에도 요청된 UI는 이 스킬의 구현 규칙대로 만든다.
 
 ## 플랫폼
 
@@ -38,7 +35,7 @@ description: Strict UI design and verification for web and React Native apps. Us
 
 ## 화면 확인 수단
 
-캡처는 다음 순서로 가능한 수단을 사용하고, 캡처 이미지를 직접 열어 확인한다.
+사용자가 화면 확인을 요청했을 때 쓴다. 캡처는 다음 순서로 가능한 수단을 사용하고, 캡처 이미지를 직접 열어 확인한다.
 
 1. 프로젝트의 Playwright(웹) 또는 시뮬레이터 스크린샷(React Native).
 2. 앱 실행은 `run` 스킬, 브라우저 확인은 내장 브라우저(`built-in-browser` 스킬)나 Chrome 확장(`chrome-browser` 스킬).
@@ -51,23 +48,23 @@ description: Strict UI design and verification for web and React Native apps. Us
 - 색상·타이포그래피·간격 등 **계약에서 토큰을 쓰기로 한 속성**은 프로젝트의 토큰을 사용한다. 정의되지 않은 토큰, 임의 값, fallback으로 규칙을 우회하지 않는다. 0, auto, 비율, 콘텐츠에 따른 크기 등 정당한 값의 허용 범위도 계약에 기록한다.
 - 기존 공통 컴포넌트와 지원하는 variant를 우선 사용한다. 표현 차이 때문에 같은 버튼·입력창·모달을 복제하지 않는다. 필요한 기능이 없으면 책임이 맞는 컴포넌트를 확장하거나 새 컴포넌트의 필요성을 기록한다.
 - 토큰이나 컴포넌트를 변경할 때 영향받는 사용처·테마·상태를 검토한다. 범용 토큰을 한 화면만 맞추려고 바꾸지 않는다.
-- 콘텐츠와 핵심 행동을 기준으로 위계를 설계한다. 읽기 순서, 제목, 여백, 정렬, 밀도, 액션 우선순위를 실제 화면에서 확인한다.
+- 콘텐츠와 핵심 행동을 기준으로 위계(읽기 순서, 제목, 여백, 정렬, 밀도, 액션 우선순위)를 설계한다.
 - 해당 UI에 적용되는 기본·hover·focus·disabled·loading·empty·error·success 상태를 정의한다. 적용되지 않는 상태는 이유를 기록하고, 구현하기 불편하다는 이유로 누락하지 않는다.
-- 계약의 반응형 규칙에 따라 레이아웃을 전환한다. 긴 한글, 긴 제목, 큰 글자, 데이터 증가, 이미지 누락도 확인한다. 한글 제목이 단어 중간에서 끊기지 않는지 캡처로 확인한다(웹은 보통 `word-break: keep-all`과 `overflow-wrap`으로 해결한다). 이 결함은 자동 검사가 잡지 못한다. 의도한 스크롤 영역 밖의 잘림·가로 넘침·겹침을 허용하지 않는다.
+- 계약의 반응형 규칙에 따라 레이아웃을 전환한다. 긴 한글, 긴 제목, 큰 글자, 데이터 증가, 이미지 누락을 코드에서 대비한다. 한글 제목이 단어 중간에서 끊기지 않게 한다(웹은 보통 `word-break: keep-all`과 `overflow-wrap`). 의도한 스크롤 영역 밖의 잘림·가로 넘침·겹침이 생기지 않게 만든다.
 - 의미에 맞는 HTML과 키보드 동작, 접근 가능한 이름, 포커스 표시·이동·복귀, 오류 설명을 제공한다. 접근성 기본 목표는 WCAG 2.2 AA다. 자동 검사 통과를 전체 준수로 표현하지 않는다.
 - 기존 클린 아키텍처 계약도 유지한다. UI 표현과 토큰 때문에 Domain/Application이 UI 구현을 참조하게 하지 않는다.
 
-## 필수 검증과 수정 루프
+## 요청받은 검증과 수정 루프
 
-실제 연결 방법은 [검증 절차](references/enforcement.md)를, React Native는 [React Native 검증](references/react-native.md)을 읽는다.
+사용자가 화면 확인을 요청했거나 계획에 디자인 검사가 들어 있을 때만 수행한다. 범위는 요청받은 화면·상태로 한정한다. 실제 연결 방법은 [검증 절차](references/enforcement.md)를, React Native는 [React Native 검증](references/react-native.md)을 읽는다.
 
 1. **정적 검사:** 프로젝트의 토큰·컴포넌트 규칙, lint, 타입 검사와 적용 중인 아키텍처 검사를 실행한다.
 2. **동작·접근성 검사:** 변경된 UI와 영향받는 흐름의 입력, 상태 전환, 키보드 조작, 자동 접근성 검사를 실행한다. 자동화되지 않은 항목은 실제 브라우저에서 확인한다.
 3. **시각 검증:** 계약의 화면 크기·테마·상태에서 실제 화면을 캡처하고 직접 확인한다. 기존 기준 이미지가 있으면 회귀 비교도 실행한다. 캡처 파일을 만든 것만으로 확인 완료라고 하지 않는다.
 4. **실패 수정:** 실패 항목과 원인을 확인하고 토큰 사용·컴포넌트·레이아웃·동작을 수정한다. 실패한 검사부터 재실행하고 관련 회귀 검사를 수행한다.
-5. **최종 검증:** 마지막 제품 코드 변경 후 해당 변경 범위의 모든 필수 검증과 프로덕션 빌드를 통과시킨다. 이전 코드에서 통과했던 결과를 재사용해 완료로 보고하지 않는다.
+5. **마무리:** 고친 뒤에는 실패했던 검사와 요청받은 화면만 다시 확인한다.
 
-검사 누락, 테스트 0개 실행, 도구 실행 실패, 캡처 누락, 시각 검토 미수행은 통과가 아니다. 근본 원인 수정 없이 같은 검사를 반복하지 않는다. 도구·권한·외부 서비스·설계 결정 때문에 해결할 수 없으면 가능한 독립 작업을 마무리하고 정확한 장애와 남은 검증을 보고한다. 무한 재시도하거나 성공을 꾸며내지 않는다.
+요청받은 검증에서 검사 누락, 테스트 0개 실행, 도구 실행 실패, 캡처를 열어 보지 않은 것은 통과가 아니다. 근본 원인 수정 없이 같은 검사를 반복하지 않는다. 도구·권한·외부 서비스·설계 결정 때문에 해결할 수 없으면 가능한 독립 작업을 마무리하고 정확한 장애와 남은 검증을 보고한다. 무한 재시도하거나 성공을 꾸며내지 않는다.
 
 ## 실패를 숨기는 변경 금지
 
@@ -78,6 +75,6 @@ description: Strict UI design and verification for web and React Native apps. Us
 
 ## 완료 조건과 보고
 
-계약에 지정된 토큰·컴포넌트를 사용하고, 필수 상태·화면에서 구현 및 검증을 완료해야 한다. 결과에는 적용한 기준, 실행 명령과 결과, 확인한 화면·상태, 캡처/리포트 위치, 남은 제한을 짧게 적는다. 실행하지 않은 항목은 명확히 표시한다.
+계약에 지정된 토큰·컴포넌트를 사용하고 필요한 상태를 구현하면 완료다. 결과에는 적용한 기준과 바꾼 화면을 짧게 적고, 검증하지 않았으면 그렇게 적는다. 요청받은 검증을 했으면 실행 명령과 결과, 확인한 화면·상태, 캡처 위치를 적는다.
 
 스킬 설치, 저장소 검사 연결, 실제 UI 검증, CI 실행, 원격 필수 check 설정은 서로 다른 완료 상태다. 각각 실제 수행한 범위만 보고한다.
