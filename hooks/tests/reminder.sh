@@ -28,4 +28,20 @@ t "~/.claude -> none"                     none "$HOME/.claude"
 t "outside home -> none"                  none "/tmp"
 t "missing folder -> none"                none "$WORK/nope"
 
+# Once per session: a prompt with a session id gets each message only the first time.
+export TMPDIR="$WORK/tmp"; mkdir -p "$TMPDIR"
+s() { local name=$1 want=$2 cwd=$3 sid=$4 out
+  out=$(printf '{"cwd":"%s","prompt":"x","session_id":"%s"}' "$cwd" "$sid" | sh "$HOOK")
+  if { [ "$want" = none ] && [ -z "$out" ]; } || { [ "$want" != none ] && printf '%s' "$out" | grep -q "$want"; }
+  then ok=$((ok+1)); echo "OK    $name"; else bad=$((bad+1)); echo "WRONG $name -> ${out:-<none>}" | cut -c1-200; fi; }
+s "session: first prompt -> app reminder"     'Application repository detected' "$WORK/app" s1
+s "session: later prompt -> none"             none "$WORK/app" s1
+s "session: later prompt in subfolder -> none" none "$WORK/app/src" s1
+s "another session -> app reminder again"     'Application repository detected' "$WORK/app" s2
+s "session: new-project note the first time"  'Possible new project' "$WORK/empty" s1
+s "session: new-project note not repeated"    none "$WORK/empty" s1
+s "unsafe session id -> always sent"          'Application repository detected' "$WORK/app" '../x'
+s "unsafe session id -> sent again"           'Application repository detected' "$WORK/app" '../x'
+t "no session id -> still always sent"        'Application repository detected' "$WORK/app"
+
 echo "== OK=$ok WRONG=$bad"; [ "$bad" -eq 0 ]

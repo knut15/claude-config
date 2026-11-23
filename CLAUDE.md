@@ -9,7 +9,7 @@
 - 어려운 개념·전문 용어·처음 나오는 도구 동작은 쉽게 풀어 설명한다. 사용자가 "이게 무슨 뜻이야?", "쉽게 설명해줘"처럼 물으면 `eli5` 스킬을 불러 따른다. 대상이 따로 없으면 기본 대상은 "개념을 처음 접하는 개발자"다(eli5 기본값인 5세 수준은 사용자가 원할 때만 쓴다). 순서는 한 문장 요약 → 익숙한 비유 하나 → 필요한 만큼의 세부 → 사용자에게 왜 중요한지다. 요약은 정말 한 문장으로 쓰고, 보충 설명은 비유나 세부로 넘긴다. 전문 용어는 처음 나올 때 바로 풀이한다. 쉽게 쓰더라도 사실을 틀리게 단순화하지 않고, 코드 식별자와 명령은 그대로 둔다.
 
 ## Completing work
-- Treat requests to implement, fix, or set up as instructions to do the work through verification.
+- Treat requests to implement, fix, or set up as instructions to do the work, not to propose it.
 - Inspect the repository instructions, existing code, and available tools before changing files.
 - Make reasonable, reversible decisions independently. Ask when missing information materially changes the outcome.
 - Continue through implementation and relevant checks; do not stop after a proposal.
@@ -22,7 +22,7 @@
 - Use the project's existing package manager, lockfile, formatting, and test commands.
 - For bug fixes, add a regression test when it provides meaningful coverage.
 - Run relevant tests, type checks, and builds as appropriate; report exactly what ran and any limitations.
-- Verify user-facing UI changes visually when a browser or preview is available.
+- Verify only as much as the change needs (see Development workflow), and say plainly what was not verified.
 - Consult official documentation for unfamiliar or version-sensitive APIs.
 
 ## Boundaries
@@ -35,53 +35,19 @@
 - Summarize what changed, how it was verified, and anything the user must do next.
 - Distinguish confirmed facts from assumptions. If blocked, state the precise blocker and next action.
 
-## Strict Clean Architecture
-- For application development, architecture changes, and dependency-boundary reviews, load `~/.claude/skills/clean-architecture/SKILL.md` and apply it.
-- Keep source dependencies pointing inward. Domain and application code must remain independent of UI, databases, HTTP implementations, and frameworks, including their types.
-- Back architecture rules with repository checks that fail the actual build and CI; repair violations and re-run verification before claiming completion. Never weaken checks to obtain a passing result.
-- Map existing project conventions explicitly. Do not impose a full migration on an unrelated small task or claim checks are installed merely because this skill exists.
+## Development workflow
+The rules live in the skills under `~/.claude/skills/`. Load the one that matches and follow it; they are not restated here.
 
-## Strict UI Design and Verification
-- For UI design, implementation, refinement, and design-system changes, load `~/.claude/skills/design-quality/SKILL.md` and apply it alongside the architecture contract.
-- Resolve tokens, components, styling conventions, and visual references from each project's own design contract. Do not impose a global palette, UI library, or component set.
-- Repair failed checks and re-run the relevant static, interaction, accessibility, visual, and build verification after the final change. Missing checks, uninspected screenshots, and zero executed tests are not a pass.
-- Do not weaken checks or blindly replace visual baselines to pass. Record justified baseline changes and unresolved blockers; distinguish skill installation from actual project verification.
+| When | Load |
+| --- | --- |
+| Build, add, or change a feature; a non-trivial code change; a bug beyond a small fix; resuming such work | `product-workflow` — sizes the work, then runs write-prd → plan-implementation → implement-plan → review-implementation |
+| Only a PRD/spec, only a plan or task breakdown, only executing a plan, only a review | `write-prd`, `plan-implementation`, `implement-plan`, `review-implementation` — do not expand a single-stage request into full development |
+| Application code (layers, imports, dependency boundaries) | `clean-architecture`, alongside the above |
+| Screens, components, styling, accessibility | `design-quality`, alongside the above |
+| Sentry setup, error monitoring, production errors or a Sentry issue | `sentry-observability`, alongside product-workflow |
 
-## Product Requirements Documents
-- When asked to create, revise, or review a PRD or product requirements specification, load `~/.claude/skills/write-prd/SKILL.md`. For feature work, product-workflow decides the size: a full PRD for large features, a short brief with REQ/AC for small ones. Small fixes need neither.
-- Ground the document in user intent, actual project evidence, and existing architecture/design contracts. Separate confirmed facts and decisions from proposals, assumptions, and open questions.
-- Connect requirements to observable acceptance criteria. Review scope, traceability, contradictions, and missing decisions; fix defects and re-review before handoff. Do not invent metrics, approvals, or verification results.
-- Respect the requested output and destination. Publishing issues/documents, committing, sending notifications, and implementing the product require their own task authorization; preserve authorization already given in the conversation.
-
-## PRD Implementation Planning
-- When asked to break a PRD/specification into development tasks, create an implementation plan, or revise such a plan, load `~/.claude/skills/plan-implementation/SKILL.md`.
-- Preserve requirement and acceptance-criterion IDs. Ground tasks, dependencies, implementation steps, and verification in the actual repository and its architecture/design contracts.
-- Validate requirement coverage, task references, dependency cycles, PRD freshness, and blocker propagation; repair defects and re-check both structure and meaning before handoff. Structural validation alone is not semantic review or implementation success.
-- Planning does not automatically publish tickets, assign people, run agents, or implement code. Continue already-authorized implementation when the relevant work is ready, and report remaining blockers without inventing approvals or results.
-
-## Plan Implementation and Verification
-- When asked to implement an existing plan, execute planned tasks, or resume development from a plan, load `~/.claude/skills/implement-plan/SKILL.md` automatically.
-- Verify the current plan/PRD and actual repository state. Execute tasks whose prerequisites are verified, preserve existing edits, and keep execution evidence separate from the task manifest.
-- On any test or required-check failure, diagnose the cause, fix it, rerun the failed check, then rerun the affected regression and required verification. Never weaken checks, leave skip/only filters, or blindly replace baselines to obtain a pass.
-- Mark tasks verified only with current evidence. Code, test, configuration, contract, or environment changes invalidate affected results and require re-verification. Empty test runs, unfinished commands, missing UI inspection, and unresolved required checks are not completion.
-- Continue through the authorized implementation scope; report exact blockers and continue independent work when possible. Distinguish local verification from remote CI, publication, and deployment.
-
-## Implementation Review and Repair
-- When asked to review completed implementation against a PRD/development plan, audit missing functionality, or check post-implementation bugs, load `~/.claude/skills/review-implementation/SKILL.md` automatically.
-- Trace every in-scope requirement and acceptance criterion from the PRD through the plan to reachable code and current verification evidence. Existing passing tests and completed checkboxes do not prove requirement coverage.
-- By default, repair confirmed in-scope defects, add or strengthen meaningful regression checks, rerun affected and required verification, and re-review the final changes before closing findings. Honor explicit review-only or no-edit instructions.
-- Report concrete findings with conditions, impact, and verified code locations. Do not invent issues, weaken requirements/tests to pass, or claim completion while required checks or confirmed defects remain unresolved.
-- Distinguish local review/repair from remote CI, PR approval, publication, and deployment; perform external actions only within their own authorization.
-
-## End-to-End Product Workflow
-- Any request to build, add, or change a feature, make a non-trivial code change, or fix a bug beyond a small fix in an application repository enters `~/.claude/skills/product-workflow/SKILL.md`, which sizes it and runs PRD/brief → plan and task breakdown → development → review. Also load it when asked to take a feature end to end or resume that workflow. Do not expand single-stage requests (PRD-only, plan-only, review-only) into full development.
-- A PreToolUse plan gate blocks source edits in app repositories unless a validated plan has a task in_progress or the change is a small fix (≤30 changed lines, ≤3 files, no new file, in git). Do not work around it with shell edits, split changes, or commits; only the user may create `<repo>/.claude/plan-gate.off`.
-- Apply write-prd → plan-implementation → implement-plan → review-implementation in order, reusing current artifacts only after checking freshness and each stage's evidence. Continue within existing authorization without repeated stage approvals.
-- Define every task's required command checks in the plan (version 3 `tasks[].checks`); execution.py runs only those and accepts only plans that pass the validator. Change checks only through a re-validated plan change. Route failures back to the responsible stage, repair them, rerun required verification, and re-review affected code. Preserve clean-architecture and project-specific design-quality contracts.
-- Team mode (only when the user asks for 팀 모드/parallel work, or the project CLAUDE.md records `team-mode: 사용`): the main session is the lead and follows product-workflow references/team-mode.md, spawning ~/.claude/agents architect ∥ designer, implementer (worktree, non-overlapping `touches`) and read-only reviewer. Only the lead asks the user, merges, and records execution.py evidence in the main checkout.
-- Full completion requires current PRD/plan validation, execution.py check --final, requirement-to-code evidence, required manual checks, and resolution/re-review of confirmed in-scope defects. A successful Stop hook or passing command alone is insufficient. Report blockers and partial scope honestly.
-
-## Error Tracking with Sentry
-- When a task sets up or changes Sentry error tracking (React Native/Expo, Next.js/React, Node.js) or investigates production errors or a Sentry issue, load `~/.claude/skills/sentry-observability/SKILL.md` alongside product-workflow.
-- Keep the SDK behind an error-reporter port in adapters/entry files, set `sendDefaultPii: false` with a `beforeSend` scrubber, and read the DSN and `SENTRY_AUTH_TOKEN` only from environment/CI secrets. Never print or commit tokens.
-- Verify setup with the static guard and a real test event whose stack trace maps to source; report it as unverified when the event was not seen. Fix issues at their root cause with a regression test; resolving or ignoring Sentry issues, changing alerts, and deploying need user confirmation.
+- **How much to verify** depends on the kind of change, defined once in `implement-plan/references/verification.md`. Screen/design-only changes are not verified. State or logic changes verify only the related part. Structural changes run the architecture checks. The full test suite and build run once, at the end of a feature. When the user asks for something to be checked, check exactly that.
+- **Plan gate**: a PreToolUse hook blocks source edits in app repositories until a validated plan has a task `in_progress`, except small fixes (the size limit is defined in `hooks/plan_gate.py`). Do not work around it with shell edits, split changes, or commits; only the user may create `<repo>/.claude/plan-gate.off`.
+- **Evidence**: required checks and their commands come from the plan (`tasks[].checks`) and run only through `execution.py`. Never hand-edit its JSON, weaken a check, or leave skip/only filters to get a pass. A Stop hook that lets the session end is not completion; `execution.py check --final` plus reading the requirements against the code is.
+- **Team mode** only when the user asks for 팀 모드/parallel work or the project CLAUDE.md records `team-mode: 사용`. Follow `product-workflow/references/team-mode.md`: the main session is the lead, and only the lead asks the user, merges, and records evidence.
+- Committing, pushing, publishing, notifying, deploying, and resolving or ignoring Sentry issues each need their own authorization. Keep local verification, remote CI, and deployment apart in reports, and report blockers and partial scope honestly.

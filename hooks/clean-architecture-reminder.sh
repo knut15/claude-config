@@ -1,11 +1,24 @@
 #!/bin/sh
-# UserPromptSubmit: in an application repository, remind Claude to load the clean-architecture skill.
+# UserPromptSubmit: in an application repository, point Claude at the development workflow.
+# The rules themselves live in the skills, so this is a short pointer and it is sent once per session:
+# repeating it on every prompt only costs context. Without a session id (tests, unusual callers) it is always sent.
 set -u
 
 input="$(cat 2>/dev/null || true)"
 dir="$(printf '%s' "$input" | jq -r '.cwd // empty' 2>/dev/null)"
+session="$(printf '%s' "$input" | jq -r '.session_id // empty' 2>/dev/null)"
+case "$session" in *[!A-Za-z0-9_-]*) session="" ;; esac
 [ -n "$dir" ] || dir="$PWD"
 start="$dir"
+
+first_time() { # $1 key for this message; succeeds when it has not been sent in this session yet
+  [ -n "$session" ] || return 0
+  state_dir="${TMPDIR:-/tmp}/claude-clean-architecture"
+  mkdir -p "$state_dir" 2>/dev/null || return 0
+  grep -qxF "$1" "$state_dir/$session.reminded" 2>/dev/null && return 1
+  printf '%s\n' "$1" >> "$state_dir/$session.reminded" 2>/dev/null
+  return 0
+}
 
 # Walk up to the filesystem root (stopping at $HOME) looking for an application manifest.
 found=""
@@ -30,8 +43,10 @@ if [ -z "$found" ]; then
     done
     [ -d "$sub.git" ] && exit 0
   done
-  jq -n --arg d "$start" '{hookSpecificOutput: {hookEventName: "UserPromptSubmit", additionalContext: ("Possible new project folder (" + $d + ": no application manifest yet, almost empty). If the user asks to build or start an app or feature here, invoke product-workflow first: size it, write the PRD or short brief (write-prd) and a validated version 3 plan (plan-implementation) before scaffolding (create-* / init commands) or writing source; scaffolding is a planned task run under implement-plan, and that setup task also creates a short project CLAUDE.md (product-workflow section 1). Apply clean-architecture to code and design-quality to screens. Ignore this for questions or unrelated tasks.")}}'
+  first_time "new:$start" || exit 0
+  jq -n --arg d "$start" '{hookSpecificOutput: {hookEventName: "UserPromptSubmit", additionalContext: ("Possible new project folder (" + $d + ": no application manifest yet, almost empty). If the user asks to build or start an app or feature here, invoke product-workflow first: size it, write the PRD or short brief (write-prd) and a validated version 3 plan (plan-implementation) before scaffolding (create-* / init commands) or writing source; scaffolding is a planned task run under implement-plan, and that setup task also creates a short project CLAUDE.md (product-workflow section 1). Ignore this for questions or unrelated tasks. (Sent once per session.)")}}'
   exit 0
 fi
 
-jq -n --arg m "$found" '{hookSpecificOutput: {hookEventName: "UserPromptSubmit", additionalContext: ("Application repository detected (" + $m + "). Development here follows one workflow. (1) Any request to build, add, or change a feature, make a non-trivial code change, or fix a bug beyond a small fix: invoke product-workflow first; it sizes the work and runs write-prd (full PRD for large features, short brief for small ones) -> plan-implementation (version 3 plan with tasks[].checks, validated) -> implement-plan (execution.py init, task in_progress, run planned checks) -> review-implementation, routing failures back and re-verifying. A plan gate hook blocks source edits until a validated plan has a task in_progress, except small fixes (<=30 lines, <=3 files, no new file). (2) Single-stage requests use only their skill: write-prd for PRDs/specs, plan-implementation for plans/task breakdown, implement-plan to execute an existing plan, review-implementation to review finished work. (3) Alongside any code work invoke clean-architecture; for screens/UI/styling/accessibility (web or React Native) also design-quality; for Sentry setup, error monitoring, crash reports, or investigating production errors/Sentry issues also sentry-observability. Skip these for plain questions, config-only, or unrelated tasks.")}}'
+first_time "app:$found" || exit 0
+jq -n --arg m "$found" '{hookSpecificOutput: {hookEventName: "UserPromptSubmit", additionalContext: ("Application repository detected (" + $m + "). Development here follows product-workflow: a request to build, add or change a feature, make a non-trivial code change, or fix a bug beyond a small fix starts there. It sizes the work, runs PRD or brief -> plan -> implementation -> review, and sets how much to verify by the kind of change (screen/design-only: not verified; state or logic: only the related part; structure: architecture checks). A plan gate hook blocks source edits until a validated plan has a task in_progress, except small fixes. Single-stage requests use only their own skill (write-prd, plan-implementation, implement-plan, review-implementation). With code work also use clean-architecture; for screens design-quality; for Sentry or production errors sentry-observability. Skip all of this for plain questions, config-only or unrelated tasks. (Sent once per session.)")}}'
