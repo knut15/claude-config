@@ -15,7 +15,7 @@ SKILLS="coordinator product-workflow write-prd plan-implementation implement-pla
 rm -rf "$OUT"; mkdir -p "$OUT/.claude-plugin" "$OUT/skills" "$OUT/hooks" "$OUT/agents"
 for s in $SKILLS; do rsync -a --exclude node_modules --exclude __pycache__ --exclude evals "$SRC/skills/$s" "$OUT/skills/"; done
 [ -d "$SRC/agents" ] && rsync -a "$SRC/agents/" "$OUT/agents/"
-for h in clean-architecture-reminder.sh plan_gate.py clean-architecture-guard.sh reviewer_bash_guard.py; do cp "$SRC/hooks/$h" "$OUT/hooks/"; done
+for h in clean-architecture-reminder.sh plan_gate.py clean-architecture-guard.sh reviewer_bash_guard.py coordinator_gate.py; do cp "$SRC/hooks/$h" "$OUT/hooks/"; done
 cat > "$OUT/hooks/session-start.sh" <<'S'
 #!/bin/sh
 # Make ~/.claude/skills and ~/.claude/hooks resolve inside the eval sandbox.

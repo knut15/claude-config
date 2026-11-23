@@ -2,6 +2,13 @@
 name: coordinator
 description: The single entry for development work. Grades each piece of work A-D, picks the worker, model, effort and code agent (Claude Code or Codex) from its grade table, and runs the work through product-workflow's stages with parallel workers. Use automatically, without being named, whenever the user asks to build, add, or change a feature, start a project, make a non-trivial code change, or fix a bug beyond a small fix in an application repository. Korean triggers include 만들어줘, 기능 추가, 프로젝트 시작, 개발해줘, 코디네이터, 병렬로. The main session is the coordinator and never hands this role to a subagent. Not for plain questions or config-only work.
 effort: high
+hooks:
+  PreToolUse:
+    - matcher: "Agent|Task"
+      hooks:
+        - type: command
+          command: "python3 \"$HOME/.claude/hooks/coordinator_gate.py\""
+          timeout: 10
 ---
 
 # 코디네이터
@@ -20,6 +27,8 @@ effort: high
 2. 맡길 작업마다 등급을 매기고 맡을 쪽을 정한다(2~4절).
 3. **배정표를 사용자에게 글로 보여 준다(7절).** 작업자를 처음 띄우는 메시지에는 Agent나 Codex 호출보다 앞에 배정표가 있어야 한다. 배정표 없이 작업자를 띄우지 않는다.
 4. 실행한다. 계획이 나오면 구현 태스크의 배정표를 다시 보여 주고 이어 간다.
+
+이 순서는 훅(`~/.claude/hooks/coordinator_gate.py`)이 확인한다. 이 스킬을 부른 뒤 `등급` 열이 있는 배정표를 글로 쓰지 않고 작업자를 띄우면, 훅이 그 호출을 한 번 거부하고 배정표를 먼저 쓰라고 알려 준다. 가벼운 차선에서도 같다.
 
 배정표는 승인을 받기 위한 것이 아니다. 보여 주고 바로 진행한다. 사용자가 무엇이 어떤 모델로 도는지 물어봐야 알게 되는 일이 없게 하는 것이 목적이다.
 
