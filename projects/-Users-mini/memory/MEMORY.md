@@ -1,5 +1,5 @@
 - [Report stalls proactively](report-stalls-proactively.md) — monitor background jobs, announce stalls/failures without being asked
 - [Commit per task](commit-per-task.md) — commit after each verified task; plan tasks first
-- [Verification scope](verification-scope.md) — per change: that feature's checks + full test; daily: execution.py sweep
+- [Verification scope](verification-scope.md) — UI만 바뀌면 검증 안 함, 상태·로직은 관련 부분만, 전체 테스트는 기능 끝에 한 번, sweep은 하루 한 번
 - [Korean everywhere, lean scope](korean-everywhere-lean-scope.md) — question dialogs in Korean too; keep demos small, agree on scope first
 - [Stay in own scope](stay-in-own-scope.md) — 훅이 다른 프로젝트 기록으로 막아도 건드리지 말고 내 작업만
