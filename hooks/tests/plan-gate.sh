@@ -44,6 +44,21 @@ t "record without in_progress task"  'no task is in_progress' Edit "$R/src/cart.
 ( cd "$R" && python3 "$EXEC" status docs/plans/cart.execution.json TASK-001 in_progress >/dev/null )
 t "active plan allows large edit"    allow Edit "$R/src/cart.py" "    return cart" "$(lines 40)"
 t "active plan allows new file"      allow Write "$R/src/new_feature.ts" "" "export const x = 1"
+# Planned work in the main session goes through the coordinator skill (coordinator_gate.py reads the transcript).
+NOCO="$WORK/no-coordinator.jsonl"; WITHCO="$WORK/with-coordinator.jsonl"
+printf '%s\n' '{"type":"user","uuid":"u1","message":{"role":"user","content":"장바구니 기능 추가해줘"}}' > "$NOCO"
+printf '%s\n' '{"type":"user","uuid":"u1","message":{"role":"user","content":[{"type":"text","text":"Base directory for this skill: /Users/x/.claude/skills/coordinator\n\n# 코디네이터\n"}]}}' > "$WITHCO"
+tx() { # like t, with session and transcript (and optional extra hook-input fields) added to the hook input
+  local name=$1 want=$2 sid=$3 tr=$4 extra=$5; shift 5; local out
+  out=$(payload "$@" "$R" | python3 -c 'import json,sys; d=json.load(sys.stdin); d.update(session_id=sys.argv[1], transcript_path=sys.argv[2]); d.update(json.loads(sys.argv[3])); print(json.dumps(d))' "$sid" "$tr" "$extra" | python3 "$GATE")
+  if { [ "$want" = allow ] && ! printf '%s' "$out" | grep -q '"deny"'; } || { [ "$want" != allow ] && printf '%s' "$out" | grep -q '"deny"' && printf '%s' "$out" | grep -Eq -- "$want"; }
+  then ok=$((ok+1)); echo "OK    $name"; else bad=$((bad+1)); echo "WRONG $name -> ${out:-<allow>}" | cut -c1-300; fi; }
+tx "planned edit without the coordinator"   'starts with the coordinator skill' pg1 "$NOCO" '{}' Edit "$R/src/cart.py" "    return cart" "$(lines 40)"
+tx "planned edit after the coordinator"     allow pg2 "$WITHCO" '{}' Edit "$R/src/cart.py" "    return cart" "$(lines 40)"
+tx "a worker's planned edit is not asked"   allow pg3 "$NOCO" '{"agent_id":"a1","agent_type":"implementer"}' Edit "$R/src/cart.py" "    return cart" "$(lines 40)"
+tx "small fix needs no coordinator"         allow pg4 "$NOCO" '{}' Edit "$R/src/cart.py" "    return cart" "    return dict(cart)"
+tx "docs need no coordinator"               allow pg4 "$NOCO" '{}' Write "$R/docs/plans/x.md" "" "$(lines 200)"
+tx "coordinator-gate.off is the user's too" 'user.s switch' pg5 "$NOCO" '{}' Write "$HOME/.claude/coordinator-gate.off" "" "off"
 echo " " >> "$R/docs/plans/cart.tasks.json"
 t "changed plan blocks until sync"   'plan changed since last sync' Edit "$R/src/cart.py" "    return cart" "$(lines 40)"
 git -C "$R" checkout -q -- docs/plans/cart.tasks.json
@@ -56,6 +71,7 @@ after=$(fp)
 if [ "$before" = "$after" ]; then ok=$((ok+1)); echo "OK    worktree files do not change main fingerprint"; else bad=$((bad+1)); echo "WRONG worktree changed main fingerprint"; fi
 R_SAVE=$R; R=$W
 t "worktree edit uses main in_progress"  allow Write "$W/src/new_in_worktree.ts" "" "export const y = 1"
+tx "worktree edit is a worker's: no coordinator question" allow pg6 "$NOCO" '{}' Write "$W/src/new_in_worktree.ts" "" "export const y = 1"
 ( cd "$R_SAVE" && python3 "$EXEC" status docs/plans/cart.execution.json TASK-001 needs_fix >/dev/null )
 t "worktree edit blocked without main task" 'main checkout .*no task is in_progress' Write "$W/src/new_in_worktree.ts" "" "export const y = 1"
 # A stale copy of an active record inside a sibling worktree must not open the gate (records live in the main checkout).

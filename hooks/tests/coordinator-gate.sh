@@ -59,6 +59,36 @@ out=$(printf '{"tool_name":"Bash","tool_input":{"command":"ls"},"session_id":"s1
 if [ -z "$out" ]; then ok=$((ok+1)); echo "OK    other tools pass through"; else bad=$((bad+1)); echo "WRONG other tools -> $out"; fi
 out=$(printf 'not json' | python3 "$GATE"; echo "exit=$?")
 case "$out" in *exit=0*) ok=$((ok+1)); echo "OK    malformed input does not crash";; *) bad=$((bad+1)); echo "WRONG malformed -> $out";; esac
+
+# --- entry guard (--entry): product-workflow and workers need the coordinator first
+ecall() { # session transcript Skill|Agent name [extra json]
+  python3 -c 'import json,sys; s,t,tool,name=sys.argv[1:5]; d={"tool_name":tool,"session_id":s,"transcript_path":t,"tool_input":({"skill":name} if tool=="Skill" else {"subagent_type":name,"description":"x"})}; d.update(json.loads(sys.argv[5]) if len(sys.argv)>5 else {}); print(json.dumps(d))' "$@" | python3 "$GATE" --entry; }
+e() { local name=$1 want=$2; shift 2; local out; out=$(ecall "$@")
+  if { [ "$want" = allow ] && ! printf '%s' "$out" | grep -q '"deny"'; } || { [ "$want" != allow ] && printf '%s' "$out" | grep -q '"deny"' && printf '%s' "$out" | grep -q -- "$want"; }
+  then ok=$((ok+1)); echo "OK    $name"; else bad=$((bad+1)); echo "WRONG $name -> ${out:-<allow>}" | cut -c1-260; fi; }
+transcript "$T" text
+e "product-workflow before the coordinator" 'starts with the coordinator skill' e1 "$T" Skill product-workflow
+e "...the reason says how to proceed"       'Invoke the coordinator skill now' e1 "$T" Skill product-workflow
+e "plugin-scoped product-workflow too"      'product-workflow was invoked directly' e2 "$T" Skill harness:product-workflow
+e "a worker before the coordinator"         'implementer worker was started without it' e3 "$T" Agent implementer
+e "the coordinator skill itself"            allow e4 "$T" Skill coordinator
+e "single-stage skills are not gated"       allow e4 "$T" Skill write-prd
+e "other agents are not gated"              allow e4 "$T" Agent Explore
+e "a worker's own call is not gated"        allow e5 "$T" Skill product-workflow '{"agent_type":"implementer"}'
+e "missing transcript -> allow"             allow e6 "$WORK/none.jsonl" Skill product-workflow
+transcript "$T" skill text
+e "product-workflow after the coordinator"  allow e7 "$T" Skill product-workflow
+e "a worker after the coordinator"          allow e7 "$T" Agent architect
+transcript "$T" text
+e "denial 1 of 3"                           'coordinator skill' e8 "$T" Skill product-workflow
+e "denial 2 of 3"                           'coordinator skill' e8 "$T" Agent reviewer
+e "denial 3 of 3"                           'coordinator skill' e8 "$T" Skill product-workflow
+e "then it lets go (cannot lock a session)" allow e8 "$T" Skill product-workflow
+mkdir -p "$WORK/home/.claude" && : > "$WORK/home/.claude/coordinator-gate.off"
+out=$(HOME="$WORK/home" ecall e9 "$T" Skill product-workflow)
+if printf '%s' "$out" | grep -q '"deny"'; then bad=$((bad+1)); echo "WRONG user's off switch -> $out" | cut -c1-200; else ok=$((ok+1)); echo "OK    user's off switch turns the entry guard off"; fi
+out=$(ecall e10 "$T" Bash ls); if [ -z "$out" ]; then ok=$((ok+1)); echo "OK    entry guard ignores other tools"; else bad=$((bad+1)); echo "WRONG entry other tools -> $out"; fi
+
 chmod 500 "$TMPDIR/claude-clean-architecture"; out=$(call s14 "$T" implementer); chmod 700 "$TMPDIR/claude-clean-architecture"
 if printf '%s' "$out" | grep -q '"deny"'; then bad=$((bad+1)); echo "WRONG unwritable state must not deny"; else ok=$((ok+1)); echo "OK    cannot record the reminder -> allow"; fi
 echo "== OK=$ok WRONG=$bad"

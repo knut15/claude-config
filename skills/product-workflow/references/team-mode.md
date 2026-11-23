@@ -6,7 +6,8 @@
 
 - 코디네이터(`coordinator` 스킬)로 들어온 기능·큰 수정은 항상 이 절차로 실행한다. 코디네이터가 팀장이다.
 - 코디네이터의 가벼운 차선은 이 절차에서 준비, 구현(4), 리뷰(5), 최종 판정(6)만 쓴다. 설계(2)와 통합(3)은 코디네이터가 직접 하고, 리뷰는 한 건만 한다(`coordinator` 스킬 1절).
-- 코디네이터 없이 쓸 때는 사용자가 "팀 모드로", "병렬로", "팀으로 진행"처럼 요청한 경우, 또는 프로젝트 `CLAUDE.md`의 `## 0`에 `coordinator: 사용`이나 `team-mode: 사용`이 있는 경우에만 쓴다.
+- 작업자는 코디네이터를 부른 세션에서만 띄울 수 있다. 훅(`~/.claude/hooks/coordinator_gate.py --entry`)이 그 전의 작업자 호출을 거부한다. 사용자가 "팀 모드로", "병렬로", "팀으로 진행"처럼 요청하면 코디네이터를 불러 전체 절차로 진행한다.
+- 사용자가 "코디네이터 없이 직접"을 고른 요청에는 이 절차를 쓰지 않는다. 세션 모델이 혼자 순서대로 한다.
 - 작은 수정(plan gate 기준)에는 쓰지 않는다. 계획과 태스크가 없어 나눌 일이 없기 때문이다. 팀 모드로 요청받았더라도 그 이유를 알리고 바로 고친다.
 - 기능·큰 수정은 사용자가 팀 모드를 명시적으로 요청했으면 크기와 관계없이 따른다. 병렬로 할 일이 없는 단계만 단일로 진행하고, 그 사실을 보고한다.
   - 설계: 화면이 없으면 architect만 띄운다.
@@ -34,7 +35,7 @@
 1. git 저장소에 커밋이 하나 이상 있어야 한다. 서브에이전트 worktree는 커밋된 파일만 체크아웃한다.
 2. 프로젝트 `.claude/settings.json`에 `"worktree": {"baseRef": "head"}`를 넣는다. 기본값 `fresh`는 원격 기본 브랜치에서 갈라지므로, push하지 않은 PRD·계획·이전 태스크 커밋이 worktree에 없다.
 3. `.gitignore`에 `.claude/worktrees/`를 넣는다. `execution.py` 지문은 이 폴더를 무시하지만, `git status`가 지저분해지는 것을 막는다.
-4. 프로젝트 `CLAUDE.md`의 `## 0`에 `coordinator: 사용 — worktree.baseRef head`를 기록한다(코디네이터 없이 쓰면 `team-mode: 사용 — worktree.baseRef head`).
+4. 프로젝트 `CLAUDE.md`의 `## 0`에 `coordinator: 사용 — worktree.baseRef head`를 기록한다(가벼운 차선으로 시작했으면 `coordinator: 가볍게 — worktree.baseRef head`).
 5. 이 설정 변경은 문서·설정 변경으로 커밋한다. 커밋 메시지 규칙이 있으면 따른다.
 6. worktree에는 gitignore된 파일이 없다(`node_modules`, 빌드 산출물, `.env.local` 등). implementer는 검사를 돌리기 전에 worktree에서 lockfile 고정 설치(`pnpm install --frozen-lockfile`, `npm ci` 등)를 실행한다. 검사에 꼭 필요한 로컬 설정 파일은 저장소 루트의 `.worktreeinclude`에 적으면 worktree로 복사된다(gitignore 문법이고, gitignore된 파일만 대상이다). 비밀값이 든 파일을 넣을 때는 사용자 확인을 받는다.
 

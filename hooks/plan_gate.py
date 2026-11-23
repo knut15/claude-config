@@ -141,6 +141,21 @@ def git_changes(root, path):
     return lines, files, tracked.returncode == 0
 
 
+def coordinator(check, data):
+    """Ask coordinator_gate.py (same folder) about the main session: `missing` -> bool, `reason` -> text or None.
+
+    Planned work in the main session goes through the coordinator skill. The guard is optional: without the file
+    the plan gate works as before.
+    """
+    try:
+        import coordinator_gate
+    except Exception:
+        return None
+    if check == "missing":
+        return coordinator_gate.missing(data)
+    return coordinator_gate.entry_reason(data, "a planned source edit was made without it")
+
+
 def main():
     data = json.loads(sys.stdin.read() or "{}")
     tool = data.get("tool_name", "")
@@ -150,22 +165,23 @@ def main():
         return
     cwd = data.get("cwd") or os.getcwd()
     path = Path(raw if os.path.isabs(raw) else os.path.join(cwd, raw)).resolve()
-    if path.name == "plan-gate.off" and path.parent.name == ".claude":
-        emit_deny("plan-gate.off is the user's switch; Claude must not create or edit it. Ask the user instead.")
+    if path.parent.name == ".claude" and path.name in ("plan-gate.off", "coordinator-gate.off"):
+        emit_deny("{} is the user's switch; Claude must not create or edit it. Ask the user instead.".format(path.name))
     root = app_root(path)
     if root is None or not is_source(path, root):
         return
     if (root / ".claude" / "plan-gate.off").exists():
         return
     ok, detail = active_plan(root)
-    if ok:
-        return
     main_root = main_checkout_root(root)
-    if main_root is not None:  # worktree: the lead keeps execution records in the main checkout
+    if not ok and main_root is not None:  # worktree: the lead keeps execution records in the main checkout
         ok, main_detail = active_plan(main_root)
         if ok:
             return
         detail += "; main checkout {}: {}".format(main_root, main_detail)
+    elif ok and (main_root is not None or not coordinator("missing", data)):
+        return  # a worker's worktree, or a main session that went through the coordinator
+    # No active plan, or an active plan in a main session that has not invoked the coordinator: only a small fix passes.
     this = edit_lines(tool, inp, path)
     git = git_changes(root, path)
     if git is not None:
@@ -177,9 +193,14 @@ def main():
             total_lines, total_files, "" if tracked else ", new/untracked file")
     else:
         size = "not a git repository with a commit, so small-fix size cannot be measured"
+    if ok:  # the plan is active; what is missing is the coordinator
+        reason = coordinator("reason", data)
+        if reason:
+            emit_deny(reason)
+        return
     emit_deny(
         "Plan gate: {} needs an active plan before this edit ({}; small-fix limit {} lines / {} files on tracked files). "
-        "Active plan check: {}. Follow product-workflow: size the feature (large -> write-prd; small -> a short brief with REQ/AC "
+        "Active plan check: {}. Start with the coordinator skill, which follows product-workflow: size the feature (large -> write-prd; small -> a short brief with REQ/AC "
         "in docs/prd/), plan with plan-implementation (version 3 tasks[].checks) and validate it, run execution.py init, "
         "set the task you are implementing to in_progress, then edit. Docs, PRD and plan files are editable now. "
         "Do not split the change to stay under the limit or edit code through shell commands; if the user wants no plan, "

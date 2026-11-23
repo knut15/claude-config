@@ -32,7 +32,8 @@ cat > "$OUT/hooks/hooks.json" <<'J'
     "UserPromptSubmit": [{ "hooks": [{ "type": "command", "command": "sh \"${CLAUDE_PLUGIN_ROOT}/hooks/clean-architecture-reminder.sh\"", "timeout": 5 }] }],
     "PreToolUse": [
       { "matcher": "Edit|Write|MultiEdit|NotebookEdit", "hooks": [{ "type": "command", "command": "python3 \"${CLAUDE_PLUGIN_ROOT}/hooks/plan_gate.py\"", "timeout": 10 }] },
-      { "matcher": "Bash", "hooks": [{ "type": "command", "command": "python3 \"${CLAUDE_PLUGIN_ROOT}/hooks/reviewer_bash_guard.py\" --only-agent reviewer", "timeout": 10 }] }
+      { "matcher": "Bash", "hooks": [{ "type": "command", "command": "python3 \"${CLAUDE_PLUGIN_ROOT}/hooks/reviewer_bash_guard.py\" --only-agent reviewer", "timeout": 10 }] },
+      { "matcher": "Skill|Agent|Task", "hooks": [{ "type": "command", "command": "python3 \"${CLAUDE_PLUGIN_ROOT}/hooks/coordinator_gate.py\" --entry", "timeout": 10 }] }
     ],
     "PostToolUse": [{ "matcher": "Edit|Write|MultiEdit", "hooks": [{ "type": "command", "command": "sh \"${CLAUDE_PLUGIN_ROOT}/hooks/clean-architecture-guard.sh\" post", "timeout": 90 }] }],
     "Stop": [{ "hooks": [{ "type": "command", "command": "sh \"${CLAUDE_PLUGIN_ROOT}/hooks/clean-architecture-guard.sh\" stop", "timeout": 180 }] }]

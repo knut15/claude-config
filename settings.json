@@ -102,6 +102,16 @@
         ]
       },
       {
+        "matcher": "Skill|Agent|Task",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 '/Users/mini/.claude/hooks/coordinator_gate.py' --entry",
+            "timeout": 10
+          }
+        ]
+      },
+      {
         "matcher": "*",
         "hooks": [
           {
