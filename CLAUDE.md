@@ -40,7 +40,7 @@ The rules live in the skills under `~/.claude/skills/`. Load the one that matche
 
 | When | Load |
 | --- | --- |
-| Build, add, or change a feature; start a project; a non-trivial code change; a bug beyond a small fix; resuming such work | `coordinator` first — the main session grades each piece of work A–D, picks the worker, model, effort and code agent (Claude Code or Codex) from its grade table, and runs it through `product-workflow` (write-prd → plan-implementation → implement-plan → review-implementation) with parallel workers |
+| Build, add, or change a feature; start a project; a non-trivial code change; a bug beyond a small fix; resuming such work | `coordinator` first — the main session grades each piece of work A–D, picks the worker, model, effort and code agent (Claude Code or Codex) from its grade table, and runs it through `product-workflow` (write-prd → plan-implementation → implement-plan → review-implementation) with parallel workers. It picks a light lane for a small request (no architect, one implementer, one review, no CI or commit-hook setup) and the full procedure otherwise, by the size of the request rather than the kind of project |
 | Only a PRD/spec, only a plan or task breakdown, only executing a plan, only a review | `write-prd`, `plan-implementation`, `implement-plan`, `review-implementation` — do not expand a single-stage request into full development |
 | Application code (layers, imports, dependency boundaries) | `clean-architecture`, alongside the above |
 | Screens, components, styling, accessibility | `design-quality`, alongside the above |
