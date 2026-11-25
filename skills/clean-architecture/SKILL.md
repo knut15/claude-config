@@ -41,9 +41,17 @@ description: Strict Clean Architecture for application code. Use automatically, 
 6. 실패하면 소유권·포트·의존성 방향을 수정하고 실패한 검사부터 다시 실행한다. 같은 실패에 진전이 없으면 원인과 필요한 결정을 보고하며 무한 반복하지 않는다.
 7. 완료 보고에는 변경한 경계, 실행한 명령과 결과, 남은 위반을 적는다. 기존 위반이나 실행 불가가 있으면 엄격 검증 통과로 표시하지 않는다.
 
-## FSD가 있는 프런트엔드
+## FSD 프런트엔드
 
-FSD와 클린 아키텍처는 서로 다른 관점이다. FSD의 entities 폴더에 React UI가 있으면 그것 전체를 순수 Domain으로 간주하지 않는다. 기존 FSD 구조를 유지할 때 실제 순수 코어와 UI·IO 경로를 명시적으로 매핑하고 두 규칙을 함께 검사한다. FSD를 적용하지 않은 프로젝트에 자동으로 추가하지 않는다.
+프런트엔드 구조는 프로젝트 `CLAUDE.md`의 `fe-architecture` 결정을 따른다. 결정은 product-workflow 도구 인터뷰에서 받는다.
+
+- **`fe-architecture: FSD`이거나 저장소가 이미 FSD 구조인 경우**: 프런트엔드의 폴더 구조와 import 규칙은 implement-plan의 [FSD 적용 기준](../implement-plan/references/fsd.md)을 따르고 Steiger로 검사한다. 그 기준은 FSD 공식 문서를 따른다.
+  - 이 스킬의 계층 폴더와 계층 검사 템플릿은 FSD 프런트엔드에 덮어씌우지 않는다. 슬라이스별 공개 API를 표현하지 못하기 때문이다.
+  - 책임 규칙은 그대로 지킨다. 업무 규칙은 UI 이벤트 핸들러가 아니라 `model`에, 외부 호출과 DTO 변환은 `api` 세그먼트에 둔다. 순수 계산은 프레임워크·IO 없이 테스트한다.
+  - FSD의 entities 폴더에 React UI가 있으면 그 슬라이스 전체를 순수 Domain으로 보지 않는다.
+  - 백엔드와 별도 서버 코드는 이 스킬의 계층을 쓴다.
+- **`fe-architecture: 클린 아키텍처 계층`인 경우**: 프런트엔드에도 위 계층을 쓴다.
+- **결정도 FSD 구조도 없는 경우**: FSD를 자동으로 추가하지 않는다. 인터뷰에서 묻는다.
 
 ## 설계 검증
 

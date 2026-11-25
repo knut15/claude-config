@@ -37,6 +37,7 @@
 
 - **Vite:** 루트 tsconfig.json이 `files: []`와 `references`만 가진 solution 파일이면 alias가 해석되지 않는다. `tsConfig`와 tsconfig.core.json의 `extends`를 실제 앱 설정(보통 tsconfig.app.json)으로 바꾼다. `main.tsx`와 `vite-env.d.ts`는 src/bootstrap으로, assets와 전역 CSS는 src/presentation 하위로 옮기고 index.html의 진입 경로와 tsconfig include를 함께 수정한다. 외부 패키지를 허용하는 계층의 `.d.ts`는 `vite/client` 같은 dev 타입 패키지를 참조할 수 있다.
 - **Next.js:** `src/app`(또는 `src/pages`)를 presentation의 `paths`에 추가한다. 루트 `app/`을 쓰면 `sourceRoots`에 `app`을 추가하고 같은 방식으로 매핑한다. 서버 액션·라우트 핸들러가 구체 구현을 조합해야 하면 bootstrap에 조합 함수를 두고 라우트는 그것만 호출한다.
+- **FSD 프런트엔드**(`fe-architecture: FSD`): 위 계층 매핑을 쓰지 않는다. implement-plan의 [FSD 적용 기준](../../implement-plan/references/fsd.md)대로 Steiger를 `arch:check`에 연결한다. Next.js 폴더 이름도 그 문서의 "Next.js" 절을 따른다.
 - 매핑을 바꾼 뒤에는 반드시 아래 차단 테스트를 다시 수행한다.
 
 ## 명령 연결

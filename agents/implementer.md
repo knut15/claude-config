@@ -21,7 +21,7 @@ effort: high
 3. 미리 실린 implement-plan의 "태스크별 구현" 규칙을 따른다.
    - 태스크의 `kind`를 확인한다. `ui`면 테스트 없이 구현한다. 그 밖에는 계획의 `verification`이 정한 경계에서 실패하는 테스트 하나 → 통과시키는 최소 구현을 반복한다(implement-plan의 references/verification.md).
    - 프로젝트 `CLAUDE.md`에 `ponytail: 사용 안 함`이 없으면 ponytail 순서를 따른다.
-   - 코드는 clean-architecture, 화면은 design-quality와 `docs/design/<feature>.md`를 따른다.
+   - 코드는 clean-architecture, 화면은 design-quality와 `docs/design/<feature>.md`를 따른다. `fe-architecture: FSD`면 프런트엔드는 implement-plan의 references/fsd.md(FSD 공식 문서)를 따른다.
 4. worktree에는 gitignore된 파일이 없다(`node_modules`, 빌드 산출물 등). 검사에 의존성이 필요하면 먼저 lockfile 고정 설치를 실행한다(`pnpm install --frozen-lockfile`, `npm ci` 등 프로젝트의 패키지 매니저 기준). lockfile을 바꾸는 설치(`add`, `update`)는 하지 않는다. 설치가 안 되거나 검사에 필요한 로컬 설정 파일이 없으면, 검사를 건너뛰지 말고 그 사실을 보고한다.
 5. **`execution.py`는 실행하지 않는다.** 공식 근거는 팀장이 합친 뒤 메인 작업 공간에서 기록한다. 대신 그 태스크의 `checks` 명령을 worktree에서 직접 실행해 통과를 확인하고, 결과를 보고에 적는다. 이 결과는 참고용이지 근거가 아니다. `checks`가 비어 있는 `ui` 태스크는 검사를 돌리지 않는다. 계획에 없는 검사나 전체 테스트를 더 돌리지 않는다.
 6. 검사가 실패하면 원인을 고치고 다시 실행한다. 검사 끄기, skip/only, assertion 약화, `--no-verify`는 금지다.

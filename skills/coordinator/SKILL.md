@@ -75,7 +75,7 @@ hooks:
 
 | 단계 | 하는 일 | 전체 절차와 다른 점 |
 | --- | --- | --- |
-| 질문 | 결과를 바꾸는 것만 묻는다(예: 언어). TypeScript를 쓰면 `any` 질문은 한다 | ponytail·CI·커밋 메시지 질문을 하지 않고 기록도 남기지 않는다 |
+| 질문 | 결과를 바꾸는 것만 묻는다(예: 언어). TypeScript를 쓰면 `any` 질문을, 프런트엔드가 있으면 FSD 질문을 한다(FSD를 고르고 Next.js면 폴더 이름 질문까지) | ponytail·CI·커밋 메시지 질문을 하지 않고 기록도 남기지 않는다 |
 | 준비 | 커밋이 있는 git 저장소, `worktree.baseRef: head`, `.gitignore`의 `.claude/worktrees/` | 프로젝트 `CLAUDE.md`는 `## 0`만 적는다. `AGENTS.md`, CI, 커밋 훅, README는 만들지 않는다 |
 | 요구사항·계획 | 코디네이터가 짧은 brief와 태스크 한두 개짜리 계획을 직접 쓰고 검증기로 통과시킨다 | architect와 designer를 띄우지 않는다. 계획은 B등급이고 코디네이터가 B등급이다 |
 | 구현 | implementer 한 명에게 태스크를 차례로 맡긴다 | 같다 |
