@@ -4,7 +4,7 @@
     "A": {
       "when": "구조를 결정하는 작업. 고성능 모델이 필요하다",
       "candidates": [
-        {"engine": "claude", "model": "fable", "effort": "xhigh"},
+        {"engine": "claude", "model": "fable", "effort": "high"},
         {"engine": "claude", "model": "opus", "effort": "max"},
         {"engine": "codex", "model": "gpt-6.2-astra", "effort": "xhigh"}
       ]

@@ -116,8 +116,6 @@ hooks:
 
 1. **기본값은 작업자 정의다.** `~/.claude/agents/*.md`에 적힌 모델과 추론 강도를 그대로 쓴다(architect는 A, designer·reviewer는 B, implementer는 C에 맞춰져 있다).
 2. **등급에 맞지 않으면 등급표에서 고른다.** 작업자 정의의 값이 그 작업 등급의 후보에 없을 때다. `coordinator.py pick --grade <등급> --engine claude`가 값을 알려 준다.
-   - 기존 구조 안의 기능 계획(B)을 architect에게 맡길 때: Fable high로 낮춘다.
-   - 구조를 바꾸는 태스크(`kind: architecture`)를 implementer에게 맡길 때: C의 첫 후보(Opus high)로 올린다.
 3. **근거가 있으면 바꾼다.** 등급을 올리거나 내리고, 그 등급의 후보에서 다시 고른다.
    - 올릴 때: 같은 검사에서 두 번 실패했다. 범위가 `touches` 밖으로 커졌다. 구조 결정이 섞여 있다. 원인을 찾지 못했다.
    - 내릴 때: 화면만 바꾸고 고칠 파일이 한두 개다(`kind: ui`). 탐색과 정리뿐이다.

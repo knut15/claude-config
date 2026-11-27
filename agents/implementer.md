@@ -5,7 +5,7 @@ tools: Read, Grep, Glob, Bash, Write, Edit
 disallowedTools: Agent
 skills: [implement-plan, clean-architecture, design-quality]
 isolation: worktree
-model: sonnet
+model: claude-opus-5-5
 effort: high
 ---
 
