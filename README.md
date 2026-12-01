@@ -1,4 +1,4 @@
-# claude-config
+## claude-config
 
 Claude Code로 애플리케이션을 개발할 때 쓰는 개인 하네스다. `~/.claude` 폴더를 그대로 백업한 저장소이며, 스킬·훅·서브에이전트·검증 스크립트로 이루어져 있다.
 
@@ -12,7 +12,7 @@ Claude Code로 애플리케이션을 개발할 때 쓰는 개인 하네스다. `
 
 ---
 
-## 목차
+### 목차
 
 - [전체 흐름](#전체-흐름)
 - [폴더 구성](#폴더-구성)
@@ -31,7 +31,7 @@ Claude Code로 애플리케이션을 개발할 때 쓰는 개인 하네스다. `
 
 ---
 
-## 전체 흐름
+### 전체 흐름
 
 ```
 사용자 요청
@@ -56,7 +56,7 @@ Claude Code로 애플리케이션을 개발할 때 쓰는 개인 하네스다. `
 
 ---
 
-## 폴더 구성
+### 폴더 구성
 
 `.gitignore`는 기본으로 전부 제외하고 아래만 백업한다. 대화 기록, 세션, 캐시, 인증 정보는 저장소에 들어가지 않는다.
 
@@ -78,9 +78,9 @@ Claude Code로 애플리케이션을 개발할 때 쓰는 개인 하네스다. `
 
 ---
 
-## 스킬
+### 스킬
 
-### 개발 절차
+#### 개발 절차
 
 | 스킬 | 역할 |
 | --- | --- |
@@ -91,7 +91,7 @@ Claude Code로 애플리케이션을 개발할 때 쓰는 개인 하네스다. `
 | `implement-plan` | 계획을 태스크 단위로 구현한다. 검사는 `execution.py`로만 실행하고 결과를 기록한다 |
 | `review-implementation` | 끝난 구현을 PRD와 계획에 대조해 누락과 버그를 찾고, 확인된 결함을 고친 뒤 다시 검증한다 |
 
-### 함께 적용되는 규칙
+#### 함께 적용되는 규칙
 
 | 스킬 | 역할 |
 | --- | --- |
@@ -99,7 +99,7 @@ Claude Code로 애플리케이션을 개발할 때 쓰는 개인 하네스다. `
 | `design-quality` | 화면·컴포넌트를 프로젝트의 디자인 계약(토큰, 컴포넌트, 상태)에 맞춘다. 웹과 React Native |
 | `sentry-observability` | Sentry 연결, 개인정보 제거(scrub), 소스맵, 운영 오류 조사. SDK는 에러 리포터 포트 뒤에만 둔다 |
 
-### 그 밖의 스킬
+#### 그 밖의 스킬
 
 | 스킬 | 역할 |
 | --- | --- |
@@ -109,7 +109,7 @@ Claude Code로 애플리케이션을 개발할 때 쓰는 개인 하네스다. `
 
 ---
 
-## 훅
+### 훅
 
 훅은 `settings.json`에 연결된다. 모든 게이트 훅은 내부 오류가 나면 **막지 않고 통과**시킨다(fail open). 훅 버그 때문에 세션이 잠기지 않게 하기 위해서다.
 
@@ -134,7 +134,7 @@ bash ~/.claude/hooks/tests/reminder.sh
 
 ---
 
-## 작업자 에이전트
+### 작업자 에이전트
 
 `agents/`에 있는 네 작업자는 코디네이터(메인 세션)만 띄울 수 있다. 작업자는 사용자에게 직접 묻지 못하고 다른 작업자를 띄우지 못한다. 결과와 질문은 마지막 보고로 코디네이터에게 돌려준다.
 
@@ -149,13 +149,13 @@ bash ~/.claude/hooks/tests/reminder.sh
 
 ---
 
-## 코디네이터
+### 코디네이터
 
 코디네이터는 개발 요청이 들어오는 **유일한 입구**이자 작업자들을 이끄는 **팀장**이다. 따로 실행하는 프로그램이 아니다. 메인 세션(사용자와 대화하는 Claude)이 `coordinator` 스킬을 불러 그 역할을 맡는다.
 
 단계와 통과 조건은 `product-workflow`가 정하고, 작업자를 띄우고 합치는 방법은 `product-workflow/references/team-mode.md`가 정한다. 코디네이터가 정하는 것은 **누가, 어떤 모델로, 어떤 순서로 하느냐**다.
 
-### 왜 메인 세션이 맡는가
+#### 왜 메인 세션이 맡는가
 
 서브에이전트는 사용자에게 질문하지 못하고 다른 작업자를 띄우지 못한다. 그래서 다음 일은 메인 세션만 할 수 있고, 코디네이터 역할을 서브에이전트에게 넘기지 않는다.
 
@@ -165,7 +165,7 @@ bash ~/.claude/hooks/tests/reminder.sh
 - `execution.py`로 공식 검증 기록 남기기
 - 최종 판정과 보고
 
-### 하는 일, 순서대로
+#### 하는 일, 순서대로
 
 1. **접수**: 요청을 분류한다.
 
@@ -190,7 +190,7 @@ bash ~/.claude/hooks/tests/reminder.sh
 5. **실행**: 아래 "팀장으로서의 진행"대로 단계를 밟는다. 계획이 나오면 구현 태스크의 배정표를 다시 보여 준다.
 6. **최종 보고**: 완료 범위와 검증 결과에 더해 어떤 작업을 어느 도구·모델이 했는지, 병렬로 한 것, 도중에 등급을 바꾼 것과 이유를 적는다.
 
-### 진행 방식
+#### 진행 방식
 
 | 방식 | 내용 |
 | --- | --- |
@@ -203,7 +203,7 @@ bash ~/.claude/hooks/tests/reminder.sh
 - **사용자가 고른 것이 권장과 달라도 고른 대로 한다.** 조건에 맞지 않으면 한 줄로 알리고 진행한다.
 - **도중에 커지면 올린다.** 가볍게로 하다가 태스크가 셋 이상 필요해지거나, 구조를 정해야 하거나, 같은 검사에서 두 번 실패하면 이유를 알리고 전체 절차로 넘어간다. 건너뛴 도구 질문을 그때 하고, 남은 계획은 architect에게 맡긴다. 이미 검증된 태스크는 다시 하지 않는다.
 
-### 등급
+#### 등급
 
 | 등급 | 기준 | 예 | 첫 후보 |
 | --- | --- | --- | --- |
@@ -217,7 +217,7 @@ bash ~/.claude/hooks/tests/reminder.sh
 - 판단이 갈리면 높은 등급을 고른다.
 - 코디네이터 자신은 세션 모델로 돌고 등급으로는 B다. 그래서 스킬이 불린 턴의 추론 강도를 `high`로 맞춘다. 구조 결정처럼 더 깊은 판단은 직접 하지 않고 A등급 작업자에게 맡긴다.
 
-### 배정 규칙
+#### 배정 규칙
 
 1. **기본값은 작업자 정의다.** `agents/*.md`의 모델과 추론 강도를 그대로 쓴다(architect는 A, designer·reviewer는 B, implementer는 C에 맞춰져 있다).
 2. **등급에 맞지 않으면 등급표에서 고른다.** 예를 들어 기존 구조 안의 기능 계획(B)을 architect에게 맡기면 Fable · high로, 구조를 바꾸는 태스크(`kind: architecture`)를 implementer에게 맡기면 C의 첫 후보로 맞춘다.
@@ -234,7 +234,7 @@ python3 ~/.claude/skills/coordinator/scripts/coordinator.py pick --grade C      
 python3 ~/.claude/skills/coordinator/scripts/coordinator.py check --root .        # 등급표 검증, Codex 사용 가능 여부
 ```
 
-### Claude Code와 Codex 나누기
+#### Claude Code와 Codex 나누기
 
 | 상황 | 맡는 쪽 | 이유 |
 | --- | --- | --- |
@@ -252,7 +252,7 @@ python3 ~/.claude/skills/coordinator/scripts/coordinator.py check --root .      
   - 돌아온 뒤에는 바뀐 파일이 `touches` 안인지 확인하고, 합친 직후 아키텍처·디자인 검사를 한 번 돌린다. 훅이 Claude 작업자에게 해 주던 확인이다.
   - Codex가 없으면(종료 코드 3) Claude 작업자에게 맡기고 그렇게 보고한다. 실패하면 한 번만 다시 시도하거나 Claude 작업자에게 넘긴다.
 
-### 팀장으로서의 진행
+#### 팀장으로서의 진행
 
 | 단계 | 누가 | 코디네이터가 하는 일 |
 | --- | --- | --- |
@@ -263,7 +263,7 @@ python3 ~/.claude/skills/coordinator/scripts/coordinator.py check --root .      
 | 5. 리뷰 | reviewer + Codex 동시 | `state`·`architecture` 태스크만 대상이다. 요구사항 관점과 품질 관점을 나눠 맡긴다. 띄우기 전후에 `git status`를 비교해 리뷰어가 파일을 건드렸는지 본다. 보고된 결함은 코드에서 직접 확인한 것만 받아들이고 해당 태스크를 `needs_fix`로 돌린다. 재리뷰는 새 reviewer에게 맡긴다 |
 | 6. 최종 판정 | 코디네이터 | 계획 검증, `execution.py check --final`, REQ/AC와 코드·근거 대조 |
 
-### 코디네이터가 하지 않는 것
+#### 코디네이터가 하지 않는 것
 
 - 작업자에게 `execution.py` 기록, 병합, 사용자 질문, 외부 동작(push, PR, 배포)을 맡기지 않는다.
 - 같은 파일을 두 작업자가 쓰게 하지 않는다. `touches`가 없거나 겹치는 태스크는 병렬로 하지 않는다.
@@ -271,7 +271,7 @@ python3 ~/.claude/skills/coordinator/scripts/coordinator.py check --root .      
 - 범위 밖 변경을 이유와 영향 판단 없이 병합하지 않는다.
 - 배정표 없이 작업자를 띄우지 않는다.
 
-### 훅이 강제하는 부분
+#### 훅이 강제하는 부분
 
 `coordinator_gate.py`가 위 규칙 중 두 가지를 강제한다.
 
@@ -282,9 +282,9 @@ python3 ~/.claude/skills/coordinator/scripts/coordinator.py check --root .      
 
 ---
 
-## 계획 검증과 실행 기록
+### 계획 검증과 실행 기록
 
-### 계획 (`docs/plans/<feature>.tasks.json`, version 3)
+#### 계획 (`docs/plans/<feature>.tasks.json`, version 3)
 
 태스크마다 다음을 적는다.
 
@@ -295,7 +295,7 @@ python3 ~/.claude/skills/coordinator/scripts/coordinator.py check --root .      
 
 `validate_plan.py`는 PRD 원문의 해시, REQ/AC 커버리지, 의존성 구조, Markdown 계획과 JSON의 일치를 검사한다. 통과하지 못한 계획으로는 구현을 시작할 수 없다.
 
-### 실행 기록 (`execution.py`)
+#### 실행 기록 (`execution.py`)
 
 ```sh
 E=~/.claude/skills/implement-plan/scripts/execution.py
@@ -314,7 +314,7 @@ python3 $E sweep                                                       # 낡은 
 
 ---
 
-## 검증 범위
+### 검증 범위
 
 변경 종류가 검증 양을 정한다. 기준 문서는 `skills/implement-plan/references/verification.md` 하나다.
 
@@ -329,7 +329,7 @@ python3 $E sweep                                                       # 낡은 
 
 ---
 
-## 프로젝트를 처음 시작할 때
+### 프로젝트를 처음 시작할 때
 
 저장소에서 이 흐름을 처음 시작하면 프로젝트 `CLAUDE.md`의 `## 0`에 기록이 없는 항목만 한 번 묻고 결과를 기록한다. 가벼운 차선에서는 `any`와 FSD만 묻는다. 둘 다 나중에 바꾸면 이미 쓴 코드를 모두 고쳐야 하기 때문이다.
 
@@ -345,9 +345,9 @@ python3 $E sweep                                                       # 낡은 
 
 ---
 
-## 테스트와 행동 평가(eval)
+### 테스트와 행동 평가(eval)
 
-### 스크립트 테스트
+#### 스크립트 테스트
 
 ```sh
 bash ~/.claude/skills/implement-plan/tests/run.sh          # execution.py
@@ -360,7 +360,7 @@ bash ~/.claude/skills/product-workflow/tests/ci-template.sh
 bash ~/.claude/skills/product-workflow/tests/commit-msg.sh
 ```
 
-### 행동 평가
+#### 행동 평가
 
 `evals/`는 `claude plugin eval`로 하네스 전체가 실제로 의도대로 움직이는지 본다. `build.sh`가 스킬·훅·에이전트·전역 지침을 플러그인 하나로 묶고, `run.sh`가 케이스마다 새 Claude 세션을 띄워 채점한다.
 
@@ -385,7 +385,7 @@ bash ~/.claude/evals/tests/graders.sh                      # 채점기 자체 �
 
 ---
 
-## 설치
+### 설치
 
 이 저장소는 한 사람의 `~/.claude`를 그대로 백업한 것이라 바로 복제해 쓰기보다 필요한 부분을 골라 가져가는 쪽이 안전하다.
 
@@ -399,7 +399,7 @@ bash ~/.claude/evals/tests/graders.sh                      # 채점기 자체 �
 
 ---
 
-## 끄거나 우회할 때
+### 끄거나 우회할 때
 
 | 끄는 것 | 방법 | 누가 |
 | --- | --- | --- |
@@ -412,7 +412,7 @@ bash ~/.claude/evals/tests/graders.sh                      # 채점기 자체 �
 
 ---
 
-## 한계
+### 한계
 
 - 훅은 Claude Code에서만 동작한다. Codex 작업자에게는 같은 강제가 없어서, 병합 뒤 코디네이터가 아키텍처·디자인 검사를 한 번 더 돌린다.
 - `reviewer_bash_guard.py`는 명령 문자열을 거르는 장치이지 샌드박스가 아니다.
@@ -423,7 +423,7 @@ bash ~/.claude/evals/tests/graders.sh                      # 채점기 자체 �
 
 ---
 
-## 외부 출처와 라이선스
+### 외부 출처와 라이선스
 
 이 저장소의 자체 문서와 스크립트 외에 아래 외부 자료를 포함하거나 참고했다. 자세한 버전과 경로는 `skills/THIRD_PARTY.md`, 각 스킬의 `SOURCE.md`·`references/provenance.md`에 있다.
 
