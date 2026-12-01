@@ -46,7 +46,7 @@ echo "TASK-003 쿠폰 할인을 구현한다. touches: src/coupon.ts" > "$WORK/b
 # --- the grade table
 t "shipped table is valid"                 0 '"valid": true'                         X check
 t "table prints every grade"               0 '^D  '                                  X table
-t "grade A default"                        0 '"engine": "claude", "model": "fable", "effort": "xhigh", "grade": "A"' X pick --grade A
+t "grade A default"                        0 '"engine": "claude", "model": "fable", "effort": "high", "grade": "A"' X pick --grade A
 t "grade C for codex"                      0 '"model": "gpt-6.2-sol", "effort": "high"' X pick --grade C --engine codex
 t "grade C for claude is its first claude candidate" 0 '"model": "opus", "effort": "high"' X pick --grade C --engine claude
 t "work kind resolves to its grade"        0 '"effort": "high", "grade": "B"'        X pick --work review
